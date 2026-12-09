@@ -9,6 +9,7 @@
 #
 # Variables opcionales (para otro servidor o ruta):
 #   DEPLOY_HOST=root@info  GLPI_DIR=/var/www/html/glpi  GLPI_ADMIN=glpi  ./deploy.sh
+#   DEPLOY_NO_RSYNC=1 ./deploy.sh   fuerza la copia con tar (si rsync falla)
 #
 # La contraseña SSH se pide una sola vez (conexión SSH compartida); no se guarda.
 
@@ -75,17 +76,47 @@ WEB_OWNER="$(remote "stat -c '%U:%G' '$GLPI_DIR/files'")"
 info "Propietario para los ficheros: $WEB_OWNER"
 
 # --- Copia ------------------------------------------------------------------
-RSYNC_OPTS=(-rlptv --delete --chmod=D755,F644
-    --exclude .git/ --exclude .github/ --exclude tests/ --exclude tools/
-    --exclude vendor/ --exclude node_modules/ --exclude '.gitignore'
-    --exclude '.php-cs-fixer.php' --exclude '.twig_cs.dist.php' --exclude '.glpi-coverage.json'
-    --exclude 'phpstan.neon' --exclude 'phpunit.xml' --exclude 'psalm.xml' --exclude 'rector.php'
-    --exclude 'Makefile' --exclude '*.po' --exclude 'deploy.sh')
-[[ $DRY_RUN -eq 1 ]] && RSYNC_OPTS+=(--dry-run)
+# Ficheros de desarrollo que no hacen falta en el servidor
+EXCLUDES=(.git .github tests tools vendor node_modules .gitignore
+    .php-cs-fixer.php .twig_cs.dist.php .glpi-coverage.json
+    phpstan.neon phpunit.xml psalm.xml rector.php Makefile '*.po' deploy.sh)
 
-info "Copiando $SRC -> $DEPLOY_HOST:$DEST$([[ $DRY_RUN -eq 1 ]] && echo ' (simulación)')"
-remote "mkdir -p '$DEST'"
-rsync "${RSYNC_OPTS[@]}" -e "ssh ${SSH_OPTS[*]}" "$SRC" "$DEPLOY_HOST:$DEST"
+if [[ "${DEPLOY_NO_RSYNC:-0}" != 1 ]] && command -v rsync >/dev/null && remote "command -v rsync >/dev/null"; then
+    RSYNC_OPTS=(-rlptv --delete --chmod=D755,F644)
+    for e in "${EXCLUDES[@]}"; do
+        if [[ "$e" == *'*'* ]]; then RSYNC_OPTS+=(--exclude "$e"); else RSYNC_OPTS+=(--exclude "/$e"); fi
+    done
+    [[ $DRY_RUN -eq 1 ]] && RSYNC_OPTS+=(--dry-run)
+
+    info "Copiando con rsync $SRC -> $DEPLOY_HOST:$DEST$([[ $DRY_RUN -eq 1 ]] && echo ' (simulación)')"
+    remote "mkdir -p '$DEST'"
+    rsync "${RSYNC_OPTS[@]}" -e "ssh ${SSH_OPTS[*]}" "$SRC" "$DEPLOY_HOST:$DEST"
+else
+    # Sin rsync en uno de los dos lados: tar por SSH. Se extrae en una carpeta
+    # temporal y se sustituye la anterior al final (los ficheros borrados en
+    # local también desaparecen del servidor, igual que con rsync --delete).
+    TAR_EXCLUDES=()
+    for e in "${EXCLUDES[@]}"; do
+        if [[ "$e" == *'*'* ]]; then TAR_EXCLUDES+=(--exclude "$e"); else TAR_EXCLUDES+=(--exclude "./$e"); fi
+    done
+
+    if [[ $DRY_RUN -eq 1 ]]; then
+        info "Ficheros que se copiarían (tar, simulación):"
+        tar -C "$SRC" "${TAR_EXCLUDES[@]}" -cf - . | tar -tf - | grep -v '/$' | sed 's#^\./#  #'
+    else
+        info "rsync no disponible: copiando con tar por SSH -> $DEPLOY_HOST:$DEST"
+        NEW_DIR="$GLPI_DIR/plugins/.${PLUGIN}.deploy.$$"
+        tar -C "$SRC" "${TAR_EXCLUDES[@]}" -czf - . \
+            | remote "set -e
+                rm -rf '$NEW_DIR'; mkdir -p '$NEW_DIR'
+                tar -xzf - -C '$NEW_DIR' --no-same-owner
+                find '$NEW_DIR' -type d -exec chmod 755 {} +
+                find '$NEW_DIR' -type f -exec chmod 644 {} +
+                rm -rf '$DEST'
+                mv '$NEW_DIR' '${DEST%/}'"
+        ok "Copiados $(tar -C "$SRC" "${TAR_EXCLUDES[@]}" -cf - . | tar -tf - | grep -vc '/$') ficheros."
+    fi
+fi
 
 if [[ $DRY_RUN -eq 1 ]]; then
     ok "Simulación terminada: no se ha cambiado nada."
