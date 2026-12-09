@@ -1,11 +1,57 @@
-# Renewal Plan GLPI plugin
+# Renewal Plan — plugin de GLPI para la renovación de equipos
 
-Add your plugin description here.
+**Renewal Plan** es un plugin para [GLPI](https://glpi-project.org/) 11 que ayuda a planificar la renovación del parque de ordenadores. Calcula cuándo toca sustituir cada equipo a partir de su **fecha de compra** y del **periodo de renovación** de su área de uso, y muestra un panel con los equipos caducados, los que caducan pronto y los que están al día.
 
-## Contributing
+## Qué hace
 
-* Open a ticket for each bug/feature so it can be discussed
-* Follow [development guidelines](http://glpi-developer-documentation.readthedocs.io/en/latest/plugins/index.html)
-* Refer to [GitFlow](http://git-flow.readthedocs.io/) process for branching
-* Work on a new branch on your own fork
-* Open a PR that will be reviewed by a developer
+- **Áreas de uso** (oficina, oficina técnica, producción…), cada una con su periodo de renovación en años.
+- **Excepciones por tipo de ordenador**: un tipo concreto dentro de un área puede tener otro periodo (por ejemplo, portátiles de producción cada 3 años en vez de 5).
+- **Asignación de área** desde la pestaña *Renovación* de cada ordenador o, en bloque, con la acción masiva *Asignar área de uso* del listado de ordenadores.
+- **Panel *Activos > Plan de renovación*** con cada equipo clasificado por colores:
+  - 🔴 **Caducado**: ya ha superado su fecha de renovación.
+  - 🟠 **Caduca pronto**: dentro del margen de aviso (12 meses por defecto).
+  - 🟢 **Al día**.
+  - ⚪ **Faltan datos**: sin fecha de compra o sin área asignada.
+  Incluye filtros y una matriz de equipos por área y tipo para ver de un vistazo dónde se concentran las sustituciones.
+- **Configuración** (*Configuración > General > Plan de renovación*): meses de aviso y estados de GLPI que se excluyen del plan (por ejemplo, equipos dados de baja).
+
+La fecha de compra se toma de la **información financiera** de GLPI, por lo que para ver el panel hacen falta permisos de lectura sobre *Ordenadores* y sobre *Información financiera*. Para modificar la configuración hace falta permiso de actualización sobre *Configuración*.
+
+## Requisitos
+
+- GLPI **11.0.x**
+- PHP 8.2 o superior (el que exija tu versión de GLPI)
+
+## Instalación
+
+1. Copia el plugin en la carpeta `plugins/renewalplan` de GLPI:
+
+   ```bash
+   cd /var/www/html/glpi/plugins
+   git clone https://github.com/jnadalcdi/renewalplan.git renewalplan
+   ```
+
+2. En GLPI, ve a *Configuración > Plugins*, instala y activa **Renewal Plan**. O por consola:
+
+   ```bash
+   php bin/console plugin:install --username=glpi renewalplan
+   php bin/console plugin:activate renewalplan
+   ```
+
+3. Define las áreas de uso y sus periodos desde el icono de la llave inglesa del plugin.
+
+También se incluye `deploy.sh`, que copia el plugin a un servidor por SSH/rsync, ajusta permisos y limpia la caché (`./deploy.sh --help` para ver opciones).
+
+## Idiomas
+
+Interfaz en inglés y español (`locales/es_ES.po`).
+
+## Desarrollo
+
+El `Makefile` reutiliza el `PluginsMakefile.mk` de GLPI, así que el plugin debe estar dentro de la carpeta `plugins/` de una instalación de GLPI de desarrollo para ejecutar las herramientas (PHPUnit, PHPStan, PHP-CS-Fixer…).
+
+Pautas de desarrollo de plugins de GLPI: <https://glpi-developer-documentation.readthedocs.io/en/latest/plugins/index.html>
+
+## Licencia
+
+[MIT](LICENSE) © Javier Nadal
