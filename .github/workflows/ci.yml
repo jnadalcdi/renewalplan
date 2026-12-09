@@ -1,0 +1,53 @@
+name: "CI"
+
+# Lightweight checks that do not need a GLPI instance:
+# PHP syntax, standalone tests and the Spanish translation.
+
+on:
+  push:
+    branches:
+      - "main"
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: true
+
+permissions:
+  contents: "read"
+
+jobs:
+  checks:
+    name: "PHP 8.2 checks"
+    runs-on: "ubuntu-latest"
+    steps:
+      - name: "Checkout"
+        uses: "actions/checkout@v4"
+
+      - name: "Setup PHP"
+        uses: "shivammathur/setup-php@v2"
+        with:
+          php-version: "8.2"
+          tools: "none"
+          coverage: "none"
+
+      - name: "PHP syntax"
+        run: |
+          find . -name '*.php' -not -path './vendor/*' -print0 \
+            | xargs -0 -n1 php -l > /dev/null
+
+      - name: "Standalone tests"
+        run: |
+          for test in tests/standalone/*_test.php; do
+            echo "::group::$test"
+            php "$test"
+            echo "::endgroup::"
+          done
+
+      - name: "Translations compile"
+        run: |
+          sudo apt-get install -y --no-install-recommends gettext > /dev/null
+          for po in locales/*.po; do
+            msgfmt --check -o /dev/null "$po"
+          done
