@@ -34,6 +34,7 @@
 namespace GlpiPlugin\Renewalplan;
 
 use CommonDropdown;
+use Glpi\DBAL\QueryFunction;
 use Session;
 
 /**
@@ -94,6 +95,150 @@ final class Area extends CommonDropdown
         // Computers of a purged area become "without area"; its exceptions go away
         (new ComputerArea())->deleteByCriteria([self::getForeignKeyField() => $this->getID()], true);
         (new AreaTypePeriod())->deleteByCriteria([self::getForeignKeyField() => $this->getID()], true);
+    }
+
+    public const NAME_MAX_LENGTH = 255;
+
+    /**
+     * Number of computers assigned to each area.
+     *
+     * @return array<int, int> areas_id => count
+     */
+    public static function getComputerCounts(): array
+    {
+        /** @var \DBmysql $DB */
+        global $DB;
+
+        $fk     = self::getForeignKeyField();
+        $counts = [];
+        foreach (
+            $DB->request([
+                'SELECT'  => [$fk, QueryFunction::count('id', alias: 'cpt')],
+                'FROM'    => ComputerArea::getTable(),
+                'GROUPBY' => $fk,
+            ]) as $row
+        ) {
+            $counts[(int) $row[$fk]] = (int) $row['cpt'];
+        }
+
+        return $counts;
+    }
+
+    /**
+     * Validate the areas part of the plan setup form.
+     *
+     * Inputs: area_names[id], area_years[id], delete_areas[] (ids),
+     * new_area_name, new_area_years.
+     *
+     * @param array<string, mixed> $input
+     *
+     * @return array{rename: array<int, string>, years: array<int, int>, delete: array<int, int>, new: ?array{name: string, years: int}}|string
+     *         changes to apply, or an error message
+     */
+    public static function validateSetupForm(array $input): array|string
+    {
+        $areas   = self::getList();
+        $changes = ['rename' => [], 'years' => [], 'delete' => [], 'new' => null];
+
+        $delete = $input['delete_areas'] ?? [];
+        if (!is_array($delete)) {
+            return __('Invalid form.', 'renewalplan');
+        }
+        foreach ($delete as $id) {
+            if (is_scalar($id) && isset($areas[(int) $id])) {
+                $changes['delete'][] = (int) $id;
+            }
+        }
+
+        $names = $input['area_names'] ?? [];
+        $years = $input['area_years'] ?? [];
+        if (!is_array($names) || !is_array($years)) {
+            return __('Invalid form.', 'renewalplan');
+        }
+
+        $final_names = [];
+        foreach ($areas as $id => $area) {
+            if (in_array($id, $changes['delete'], true)) {
+                continue;
+            }
+
+            $name = $area['name'];
+            if (array_key_exists($id, $names)) {
+                $name = is_string($names[$id]) ? trim($names[$id]) : '';
+                if ($name === '' || mb_strlen($name) > self::NAME_MAX_LENGTH) {
+                    return __('Each area of use needs a name.', 'renewalplan');
+                }
+                if ($name !== $area['name']) {
+                    $changes['rename'][$id] = $name;
+                }
+            }
+            $final_names[] = mb_strtolower($name);
+
+            if (array_key_exists($id, $years)) {
+                $value = AreaTypePeriod::validateYears($years[$id]);
+                if (!is_int($value)) {
+                    return self::yearsError();
+                }
+                if ($value !== $area['years']) {
+                    $changes['years'][$id] = $value;
+                }
+            }
+        }
+
+        $new_name = is_string($input['new_area_name'] ?? null) ? trim($input['new_area_name']) : '';
+        if ($new_name !== '') {
+            if (mb_strlen($new_name) > self::NAME_MAX_LENGTH) {
+                return __('Each area of use needs a name.', 'renewalplan');
+            }
+            $new_years = AreaTypePeriod::validateYears($input['new_area_years'] ?? '');
+            if (!is_int($new_years)) {
+                return self::yearsError();
+            }
+            $changes['new'] = ['name' => $new_name, 'years' => $new_years];
+            $final_names[]  = mb_strtolower($new_name);
+        }
+
+        if (count($final_names) !== count(array_unique($final_names))) {
+            return __('Two areas of use cannot have the same name.', 'renewalplan');
+        }
+
+        return $changes;
+    }
+
+    private static function yearsError(): string
+    {
+        return sprintf(
+            __('Renewal periods must be between %1$d and %2$d years. Each area needs a period; exceptions can be left empty.', 'renewalplan'),
+            AreaTypePeriod::YEARS_MIN,
+            AreaTypePeriod::YEARS_MAX,
+        );
+    }
+
+    /**
+     * Apply the output of validateSetupForm(). Deleting an area purges it:
+     * its computers become "without area" and its exceptions are removed.
+     *
+     * @param array{rename: array<int, string>, years: array<int, int>, delete: array<int, int>, new: ?array{name: string, years: int}} $changes
+     */
+    public static function applySetupForm(array $changes): void
+    {
+        $area = new self();
+        foreach ($changes['delete'] as $id) {
+            $area->delete(['id' => $id], true);
+        }
+        foreach (array_keys($changes['rename'] + $changes['years']) as $id) {
+            $update = ['id' => $id];
+            if (isset($changes['rename'][$id])) {
+                $update['name'] = $changes['rename'][$id];
+            }
+            if (isset($changes['years'][$id])) {
+                $update['renewal_years'] = $changes['years'][$id];
+            }
+            $area->update($update);
+        }
+        if ($changes['new'] !== null) {
+            $area->add(['name' => $changes['new']['name'], 'renewal_years' => $changes['new']['years']]);
+        }
     }
 
     /**

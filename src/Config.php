@@ -170,11 +170,11 @@ final class Config extends CommonDBTM
             'action'         => GlpiConfig::getFormURL(),
             'config'         => self::getValues(),
             'areas'          => array_values(Area::getList()),
+            'area_counts'    => Area::getComputerCounts(),
+            'name_max'       => Area::NAME_MAX_LENGTH,
             'exceptions'     => AreaTypePeriod::getAll(),
             'types'          => $types,
             'area_label'     => Area::getTypeName(1),
-            'areas_url'      => Area::getSearchURL(),
-            'can_areas'      => Area::canCreate(),
             'types_url'      => ComputerType::getSearchURL(),
             'can_add_type'   => ComputerType::canCreate(),
             'years_min'      => AreaTypePeriod::YEARS_MIN,
@@ -202,47 +202,33 @@ final class Config extends CommonDBTM
     {
         $clean = [];
 
-        // Years per area and exceptions per area + type: everything is
-        // validated first and saved only if the whole form is valid.
-        // Stored in the plugin tables, not in glpi_configs.
-        $areas      = Area::getList();
-        $area_years = null;
-        $exceptions = null;
-        $invalid    = false;
-        if (array_key_exists('area_years', $input)) {
-            if (!is_array($input['area_years'])) {
-                $invalid = true;
-            } else {
-                $area_years = [];
-                foreach ($input['area_years'] as $areas_id => $years) {
-                    $areas_id = (int) $areas_id;
-                    $years    = AreaTypePeriod::validateYears($years);
-                    if ($years === false || $years === null) {
-                        $invalid = true; // an area always needs its default period
-                        break;
-                    }
-                    if (isset($areas[$areas_id])) {
-                        $area_years[$areas_id] = $years;
-                    }
-                }
-            }
-        }
-        if (!$invalid && array_key_exists('exceptions', $input)) {
-            $exceptions = AreaTypePeriod::validate($input['exceptions'], array_keys($areas));
-            $invalid    = $exceptions === false;
-        }
-        if ($invalid) {
-            Session::addMessageAfterRedirect(
-                htmlescape(sprintf(
-                    __('Renewal periods must be between %1$d and %2$d years. Each area needs a period; exceptions can be left empty.', 'renewalplan'),
-                    AreaTypePeriod::YEARS_MIN,
-                    AreaTypePeriod::YEARS_MAX,
-                )),
-                false,
-                ERROR,
-            );
+        // Areas (add / rename / delete / years) and exceptions per area + type:
+        // everything is validated first and saved only if the whole form is
+        // valid. Stored in the plugin tables, not in glpi_configs.
+        $area_changes = null;
+        $exceptions   = null;
+        if (!empty($input['_areas_form'])) {
+            $area_changes = Area::validateSetupForm($input);
+            if (is_string($area_changes)) {
+                Session::addMessageAfterRedirect(htmlescape($area_changes), false, ERROR);
 
-            return [];
+                return [];
+            }
+            $remaining  = array_diff(array_keys(Area::getList()), $area_changes['delete']);
+            $exceptions = AreaTypePeriod::validate($input['exceptions'] ?? [], array_values($remaining));
+            if ($exceptions === false) {
+                Session::addMessageAfterRedirect(
+                    htmlescape(sprintf(
+                        __('Renewal periods must be between %1$d and %2$d years. Each area needs a period; exceptions can be left empty.', 'renewalplan'),
+                        AreaTypePeriod::YEARS_MIN,
+                        AreaTypePeriod::YEARS_MAX,
+                    )),
+                    false,
+                    ERROR,
+                );
+
+                return [];
+            }
         }
 
         // States: the form sends the checked (included) ones; store the others.
@@ -293,10 +279,8 @@ final class Config extends CommonDBTM
             $clean['warning_months'] = (string) $months;
         }
 
-        foreach ($area_years ?? [] as $areas_id => $years) {
-            if ($areas[$areas_id]['years'] !== $years) {
-                (new Area())->update(['id' => $areas_id, 'renewal_years' => $years]);
-            }
+        if ($area_changes !== null) {
+            Area::applySetupForm($area_changes);
         }
         if (is_array($exceptions)) {
             AreaTypePeriod::saveAll($exceptions);

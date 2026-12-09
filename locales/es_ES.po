@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: renewalplan 0.3.0\n"
+"Project-Id-Version: renewalplan 0.3.1\n"
 "Language: es_ES\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -12,6 +12,12 @@ msgid "%d computer"
 msgid_plural "%d computers"
 msgstr[0] "%d ordenador"
 msgstr[1] "%d ordenadores"
+
+#, php-format
+msgid "%d computer will be left without area. Continue?"
+msgid_plural "%d computers will be left without area. Continue?"
+msgstr[0] "%d ordenador se quedará sin área. ¿Continuar?"
+msgstr[1] "%d ordenadores se quedarán sin área. ¿Continuar?"
 
 #, php-format
 msgid "%d month"
@@ -31,6 +37,9 @@ msgstr "Quedan %s"
 
 msgid "(area)"
 msgstr "(área)"
+
+msgid "Add an area in the last row; rename it by editing its name; tick \"Delete\" to remove it (its computers become \"without area\")."
+msgstr "Añade un área en la última fila; renómbrala editando su nombre; marca \"Eliminar\" para quitarla (sus ordenadores pasan a \"sin área\")."
 
 msgid "All"
 msgstr "Todas"
@@ -61,14 +70,20 @@ msgstr "Pulsa un número para filtrar la lista."
 msgid "Computer renewal plan"
 msgstr "Plan de renovación de ordenadores"
 
+msgid "Computers"
+msgstr "Ordenadores"
+
 msgid "Computers in the plan"
 msgstr "Equipos que entran en el plan"
 
 msgid "Computers whose renewal date falls within this period are shown in orange."
 msgstr "Los ordenadores cuya fecha de renovación cae dentro de este periodo se muestran en naranja."
 
-msgid "Create areas of use"
-msgstr "Crear áreas de uso"
+msgid "Delete"
+msgstr "Eliminar"
+
+msgid "Each area of use needs a name."
+msgstr "Cada área de uso necesita un nombre."
 
 msgid "Exception for this area and type"
 msgstr "Excepción para esta área y tipo"
@@ -92,6 +107,9 @@ msgstr "Vence pronto"
 msgid "Export to Excel (CSV)"
 msgstr "Exportar a Excel (CSV)"
 
+msgid "Fill in name and years and save to add it. Exceptions can be set afterwards."
+msgstr "Rellena nombre y años y guarda para añadirla. Las excepciones se pueden poner después."
+
 msgid "Fill in the purchase date in the \"Management\" tab (Financial and administrative information)."
 msgstr "Rellena la fecha de compra en la pestaña \"Gestión\" (Información financiera y administrativa)."
 
@@ -104,11 +122,11 @@ msgstr "Ir a ordenadores"
 msgid "Installed / not configured"
 msgstr "Instalado / sin configurar"
 
+msgid "Invalid form."
+msgstr "Formulario no válido."
+
 msgid "Less than a month left"
 msgstr "Queda menos de un mes"
-
-msgid "Manage areas of use"
-msgstr "Gestionar áreas de uso"
 
 msgid "Manage computer types"
 msgstr "Gestionar tipos de ordenador"
@@ -121,6 +139,9 @@ msgstr "Faltan datos"
 
 msgid "Name, serial, inventory number, user…"
 msgstr "Nombre, nº de serie, nº de inventario, usuario…"
+
+msgid "New area…"
+msgstr "Nueva área…"
 
 msgid "Next"
 msgstr "Siguiente"
@@ -222,9 +243,6 @@ msgstr "El periodo de renovación debe estar entre %1$d y %2$d años."
 msgid "The warning period must be between %1$d and %2$d months."
 msgstr "El periodo de aviso debe estar entre %1$d y %2$d meses."
 
-msgid "There is no area of use yet."
-msgstr "Todavía no hay áreas de uso."
-
 #, php-format
 msgid "This computer is not in the renewal plan because of its state (%s)."
 msgstr "Este ordenador no entra en el plan de renovación por su estado (%s)."
@@ -234,6 +252,9 @@ msgstr "Para asignar el área de uso a muchos ordenadores a la vez, ve al listad
 
 msgid "Total"
 msgstr "Total"
+
+msgid "Two areas of use cannot have the same name."
+msgstr "No puede haber dos áreas de uso con el mismo nombre."
 
 msgid "Up to date"
 msgstr "En plazo"

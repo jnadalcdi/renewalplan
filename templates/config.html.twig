@@ -15,73 +15,96 @@
 
             {{ fields.smallTitle(__('Renewal period per area of use', 'renewalplan'), 'ti ti-building-factory-2') }}
 
-            {% if areas is empty %}
-                <div class="alert alert-warning">
-                    {{ __('There is no area of use yet.', 'renewalplan') }}
-                    {% if can_areas %}
-                        <a href="{{ areas_url }}" class="alert-link">{{ __('Create areas of use', 'renewalplan') }}</a>
-                    {% endif %}
-                </div>
-            {% else %}
-                <ul class="text-muted">
-                    <li>{{ __('Renewal date = purchase date + years of the area of use of the computer.', 'renewalplan') }}</li>
-                    <li>{{ __('Optionally, set a different period for a computer type within an area (e.g. laptops of the office). Leave empty to use the area period.', 'renewalplan') }}</li>
-                </ul>
-                <div class="table-responsive">
-                    <table class="table table-sm table-bordered table-vcenter mb-2 w-auto">
-                        <thead>
-                            <tr>
-                                <th rowspan="2" class="align-bottom">{{ area_label }}</th>
-                                <th rowspan="2" class="align-bottom text-center bg-primary-lt">
-                                    {{ __('Years', 'renewalplan') }}<br>
-                                    <small class="fw-normal">{{ __('(area)', 'renewalplan') }}</small>
+            <ul class="text-muted">
+                <li>{{ __('Renewal date = purchase date + years of the area of use of the computer.', 'renewalplan') }}</li>
+                <li>{{ __('Optionally, set a different period for a computer type within an area (e.g. laptops of the office). Leave empty to use the area period.', 'renewalplan') }}</li>
+                <li>{{ __('Add an area in the last row; rename it by editing its name; tick "Delete" to remove it (its computers become "without area").', 'renewalplan') }}</li>
+            </ul>
+            {{ fields.hiddenField('_areas_form', 1) }}
+            <div class="table-responsive">
+                <table class="table table-sm table-bordered table-vcenter mb-2 w-auto">
+                    <thead>
+                        <tr>
+                            <th rowspan="2" class="align-bottom">{{ area_label }}</th>
+                            <th rowspan="2" class="align-bottom text-center bg-primary-lt">
+                                {{ __('Years', 'renewalplan') }}<br>
+                                <small class="fw-normal">{{ __('(area)', 'renewalplan') }}</small>
+                            </th>
+                            {% if types is not empty %}
+                                <th colspan="{{ types|length }}" class="text-center">
+                                    {{ __('Exceptions per computer type (years, optional)', 'renewalplan') }}
                                 </th>
-                                {% if types is not empty %}
-                                    <th colspan="{{ types|length }}" class="text-center">
-                                        {{ __('Exceptions per computer type (years, optional)', 'renewalplan') }}
-                                    </th>
-                                {% endif %}
-                            </tr>
-                            <tr>
-                                {% for type in types %}
-                                    <th class="text-center fw-normal">{{ type.name }}</th>
-                                {% endfor %}
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for area in areas %}
-                                <tr>
-                                    <th scope="row">
-                                        <label for="renewalplan_area_{{ area.id }}" class="mb-0">{{ area.name }}</label>
-                                    </th>
-                                    <td class="bg-primary-lt">
-                                        <input type="number" class="form-control form-control-sm" style="width: 5.5rem"
-                                               id="renewalplan_area_{{ area.id }}"
-                                               name="area_years[{{ area.id }}]" value="{{ area.years }}"
-                                               min="{{ years_min }}" max="{{ years_max }}" step="1" required>
-                                    </td>
-                                    {% for type in types %}
-                                        <td>
-                                            <input type="number" class="form-control form-control-sm" style="width: 5.5rem"
-                                                   name="exceptions[{{ area.id }}][{{ type.id }}]"
-                                                   value="{{ exceptions[area.id][type.id] ?? '' }}"
-                                                   min="{{ years_min }}" max="{{ years_max }}" step="1"
-                                                   placeholder="{{ area.years }}"
-                                                   aria-label="{{ area.name }} – {{ type.name }}">
-                                        </td>
-                                    {% endfor %}
-                                </tr>
+                            {% endif %}
+                            <th rowspan="2" class="align-bottom text-center">{{ __('Computers', 'renewalplan') }}</th>
+                            <th rowspan="2" class="align-bottom text-center">{{ __('Delete', 'renewalplan') }}</th>
+                        </tr>
+                        <tr>
+                            {% for type in types %}
+                                <th class="text-center fw-normal">{{ type.name }}</th>
                             {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-                <div class="d-flex flex-wrap gap-3 small">
-                    {% if can_areas %}
-                        <a href="{{ areas_url }}"><i class="ti ti-external-link"></i> {{ __('Manage areas of use', 'renewalplan') }}</a>
-                    {% endif %}
-                    {% if can_add_type %}
-                        <a href="{{ types_url }}"><i class="ti ti-external-link"></i> {{ __('Manage computer types', 'renewalplan') }}</a>
-                    {% endif %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for area in areas %}
+                            {% set count = area_counts[area.id] ?? 0 %}
+                            <tr>
+                                <th scope="row">
+                                    <input type="text" class="form-control form-control-sm fw-bold" style="min-width: 11rem"
+                                           name="area_names[{{ area.id }}]" value="{{ area.name }}"
+                                           maxlength="{{ name_max }}" required
+                                           aria-label="{{ area_label }}">
+                                </th>
+                                <td class="bg-primary-lt">
+                                    <input type="number" class="form-control form-control-sm" style="width: 5.5rem"
+                                           name="area_years[{{ area.id }}]" value="{{ area.years }}"
+                                           min="{{ years_min }}" max="{{ years_max }}" step="1" required
+                                           aria-label="{{ area.name }} – {{ __('Years', 'renewalplan') }}">
+                                </td>
+                                {% for type in types %}
+                                    <td>
+                                        <input type="number" class="form-control form-control-sm" style="width: 5.5rem"
+                                               name="exceptions[{{ area.id }}][{{ type.id }}]"
+                                               value="{{ exceptions[area.id][type.id] ?? '' }}"
+                                               min="{{ years_min }}" max="{{ years_max }}" step="1"
+                                               placeholder="{{ area.years }}"
+                                               aria-label="{{ area.name }} – {{ type.name }}">
+                                    </td>
+                                {% endfor %}
+                                <td class="text-center">{{ count }}</td>
+                                <td class="text-center">
+                                    <input type="checkbox" class="form-check-input" name="delete_areas[]" value="{{ area.id }}"
+                                           title="{{ __('Delete', 'renewalplan') }}"
+                                           aria-label="{{ __('Delete', 'renewalplan') }} {{ area.name }}"
+                                           {% if count > 0 %}
+                                               data-renewalplan-confirm="{{ _n('%d computer will be left without area. Continue?', '%d computers will be left without area. Continue?', count, 'renewalplan')|format(count) }}"
+                                           {% endif %}>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                        <tr class="table-light">
+                            <th scope="row">
+                                <input type="text" class="form-control form-control-sm" style="min-width: 11rem"
+                                       name="new_area_name" maxlength="{{ name_max }}"
+                                       placeholder="{{ __('New area…', 'renewalplan') }}"
+                                       aria-label="{{ __('New area…', 'renewalplan') }}">
+                            </th>
+                            <td class="bg-primary-lt">
+                                <input type="number" class="form-control form-control-sm" style="width: 5.5rem"
+                                       name="new_area_years" min="{{ years_min }}" max="{{ years_max }}" step="1"
+                                       placeholder="{{ __('Years', 'renewalplan') }}"
+                                       aria-label="{{ __('New area…', 'renewalplan') }} – {{ __('Years', 'renewalplan') }}">
+                            </td>
+                            <td colspan="{{ types|length + 2 }}" class="text-muted small">
+                                <i class="ti ti-plus"></i>
+                                {{ __('Fill in name and years and save to add it. Exceptions can be set afterwards.', 'renewalplan') }}
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            {% if can_add_type %}
+                <div class="small">
+                    <a href="{{ types_url }}"><i class="ti ti-external-link"></i> {{ __('Manage computer types', 'renewalplan') }}</a>
                 </div>
             {% endif %}
 
@@ -132,3 +155,14 @@
         </div>
     </div>
 </form>
+
+<script nonce="{{ csp_nonce() }}">
+    // Ask before deleting an area that still has computers
+    document.querySelectorAll('[data-renewalplan-confirm]').forEach((checkbox) => {
+        checkbox.addEventListener('change', () => {
+            if (checkbox.checked && !window.confirm(checkbox.dataset.renewalplanConfirm)) {
+                checkbox.checked = false;
+            }
+        });
+    });
+</script>
