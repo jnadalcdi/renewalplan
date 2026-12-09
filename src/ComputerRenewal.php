@@ -41,8 +41,8 @@ use Html;
 use Session;
 
 /**
- * Read-only "Renewal" tab on computers: type, purchase date, renewal
- * period of the type, renewal date and status.
+ * "Renewal" tab on computers: area of use (editable), computer type,
+ * purchase date, renewal period, renewal date and status.
  */
 final class ComputerRenewal extends CommonGLPI
 {
@@ -85,6 +85,13 @@ final class ComputerRenewal extends CommonGLPI
         }
 
         TemplateRenderer::getInstance()->display('@renewalplan/computer_tab.html.twig', [
+            'action'        => \Toolbox::getItemTypeFormURL(ComputerArea::class),
+            'computers_id'  => $computer->getID(),
+            'areas_id'      => ComputerArea::getAreaIdForComputer($computer->getID()),
+            'area_type'     => Area::class,
+            'area_fk'       => Area::getForeignKeyField(),
+            'area_label'    => Area::getTypeName(1),
+            'can_edit'      => $computer->canUpdateItem(),
             'info'          => $info,
             'type_label'    => ComputerType::getTypeName(1),
             'status_labels' => Renewal::getStatusLabels(),

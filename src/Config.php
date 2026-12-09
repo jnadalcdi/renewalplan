@@ -39,10 +39,12 @@ use ComputerType;
 use Config as GlpiConfig;
 use Glpi\Application\View\TemplateRenderer;
 use Session;
+use State;
 
 /**
  * Plugin configuration: warning period stored in glpi_configs (context
- * "plugin:renewalplan") and renewal years per computer type (TypePeriod).
+ * "plugin:renewalplan"), default years per area of use (Area) and
+ * exceptions per area and computer type (AreaTypePeriod).
  *
  * The form posts to the core Config form, which checks the "config" UPDATE right
  * and the CSRF token, then calls configUpdate() to filter the input.
@@ -68,7 +70,37 @@ final class Config extends CommonDBTM
         return [
             // A computer is "expiring soon" when its renewal date is within this many months.
             'warning_months' => '12',
+            // GLPI states (glpi_states.id, 0 = no state) left out of the plan, JSON list.
+            // Stored as exclusions so that new states are included by default.
+            'excluded_states' => '[]',
         ];
+    }
+
+    /**
+     * States left out of the plan (0 = computers without state).
+     *
+     * @return array<int, int>
+     */
+    public static function getExcludedStates(): array
+    {
+        $ids = json_decode(self::getValues()['excluded_states'], true);
+
+        return is_array($ids) ? array_values(array_unique(array_map('intval', $ids))) : [];
+    }
+
+    /**
+     * GLPI states that can be chosen, plus "no state" (id 0).
+     *
+     * @return array<int, string> id => name
+     */
+    private static function getSelectableStates(): array
+    {
+        $states = [0 => __('Without state', 'renewalplan')];
+        foreach ((new State())->find([], ['completename']) as $state) {
+            $states[(int) $state['id']] = (string) $state['completename'];
+        }
+
+        return $states;
     }
 
     /**
@@ -120,24 +152,33 @@ final class Config extends CommonDBTM
             return false;
         }
 
-        $periods = TypePeriod::getAll();
-        $types   = [];
+        $types = [];
         foreach ((new ComputerType())->find([], ['name']) as $type) {
-            $types[] = [
-                'id'    => (int) $type['id'],
-                'name'  => (string) $type['name'],
-                'years' => $periods[(int) $type['id']] ?? null,
-            ];
+            $types[] = ['id' => (int) $type['id'], 'name' => (string) $type['name']];
+        }
+
+        $excluded = self::getExcludedStates();
+        $states   = [];
+        foreach (self::getSelectableStates() as $id => $name) {
+            $states[] = ['id' => $id, 'name' => $name, 'included' => !in_array($id, $excluded, true)];
         }
 
         TemplateRenderer::getInstance()->display('@renewalplan/config.html.twig', [
+            'states'         => $states,
+            'states_url'     => State::getSearchURL(),
+            'can_states'     => State::canView(),
             'action'         => GlpiConfig::getFormURL(),
             'config'         => self::getValues(),
+            'areas'          => array_values(Area::getList()),
+            'exceptions'     => AreaTypePeriod::getAll(),
             'types'          => $types,
+            'area_label'     => Area::getTypeName(1),
+            'areas_url'      => Area::getSearchURL(),
+            'can_areas'      => Area::canCreate(),
             'types_url'      => ComputerType::getSearchURL(),
             'can_add_type'   => ComputerType::canCreate(),
-            'years_min'      => TypePeriod::YEARS_MIN,
-            'years_max'      => TypePeriod::YEARS_MAX,
+            'years_min'      => AreaTypePeriod::YEARS_MIN,
+            'years_max'      => AreaTypePeriod::YEARS_MAX,
             'config_context' => self::CONTEXT,
             'config_class'   => self::class,
             'months_min'     => self::WARNING_MONTHS_MIN,
@@ -161,24 +202,73 @@ final class Config extends CommonDBTM
     {
         $clean = [];
 
-        // Renewal years per computer type: validated first, saved only if
-        // the whole form is valid. Stored in the plugin table, not in glpi_configs.
-        $periods = null;
-        if (array_key_exists('type_years', $input)) {
-            $periods = TypePeriod::validate($input['type_years']);
-            if ($periods === false) {
-                Session::addMessageAfterRedirect(
-                    htmlescape(sprintf(
-                        __('The renewal period must be between %1$d and %2$d years (leave it empty to exclude the type).', 'renewalplan'),
-                        TypePeriod::YEARS_MIN,
-                        TypePeriod::YEARS_MAX,
-                    )),
-                    false,
-                    ERROR,
-                );
+        // Years per area and exceptions per area + type: everything is
+        // validated first and saved only if the whole form is valid.
+        // Stored in the plugin tables, not in glpi_configs.
+        $areas      = Area::getList();
+        $area_years = null;
+        $exceptions = null;
+        $invalid    = false;
+        if (array_key_exists('area_years', $input)) {
+            if (!is_array($input['area_years'])) {
+                $invalid = true;
+            } else {
+                $area_years = [];
+                foreach ($input['area_years'] as $areas_id => $years) {
+                    $areas_id = (int) $areas_id;
+                    $years    = AreaTypePeriod::validateYears($years);
+                    if ($years === false || $years === null) {
+                        $invalid = true; // an area always needs its default period
+                        break;
+                    }
+                    if (isset($areas[$areas_id])) {
+                        $area_years[$areas_id] = $years;
+                    }
+                }
+            }
+        }
+        if (!$invalid && array_key_exists('exceptions', $input)) {
+            $exceptions = AreaTypePeriod::validate($input['exceptions'], array_keys($areas));
+            $invalid    = $exceptions === false;
+        }
+        if ($invalid) {
+            Session::addMessageAfterRedirect(
+                htmlescape(sprintf(
+                    __('Renewal periods must be between %1$d and %2$d years. Each area needs a period; exceptions can be left empty.', 'renewalplan'),
+                    AreaTypePeriod::YEARS_MIN,
+                    AreaTypePeriod::YEARS_MAX,
+                )),
+                false,
+                ERROR,
+            );
 
+            return [];
+        }
+
+        // States: the form sends the checked (included) ones; store the others.
+        if (!empty($input['_states_form'])) {
+            $included = $input['included_states'] ?? [];
+            if (!is_array($included)) {
                 return [];
             }
+            $shown    = $input['states_shown'] ?? [];
+            if (!is_array($shown)) {
+                return [];
+            }
+            $included = array_map('intval', array_filter($included, 'is_scalar'));
+            $shown    = array_map('intval', array_filter($shown, 'is_scalar'));
+            $existing = array_keys(self::getSelectableStates());
+            // Only the states shown in the form are changed: a state created
+            // meanwhile stays included, as new states are by default.
+            $excluded = array_values(array_intersect(
+                $existing,
+                array_merge(
+                    array_diff(self::getExcludedStates(), $shown),
+                    array_diff($shown, $included),
+                ),
+            ));
+            sort($excluded);
+            $clean['excluded_states'] = json_encode($excluded);
         }
 
         if (array_key_exists('warning_months', $input)) {
@@ -203,8 +293,13 @@ final class Config extends CommonDBTM
             $clean['warning_months'] = (string) $months;
         }
 
-        if ($periods !== null) {
-            TypePeriod::saveAll($periods);
+        foreach ($area_years ?? [] as $areas_id => $years) {
+            if ($areas[$areas_id]['years'] !== $years) {
+                (new Area())->update(['id' => $areas_id, 'renewal_years' => $years]);
+            }
+        }
+        if (is_array($exceptions)) {
+            AreaTypePeriod::saveAll($exceptions);
         }
 
         return $clean;

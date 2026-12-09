@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: renewalplan 0.2.1\n"
+"Project-Id-Version: renewalplan 0.3.0\n"
 "Language: es_ES\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -29,20 +29,52 @@ msgstr[1] "%d años"
 msgid "%s left"
 msgstr "Quedan %s"
 
+msgid "(area)"
+msgstr "(área)"
+
 msgid "All"
 msgstr "Todas"
+
+msgid "Area of use"
+msgid_plural "Areas of use"
+msgstr[0] "Área de uso"
+msgstr[1] "Áreas de uso"
+
+msgid "Area of use saved."
+msgstr "Área de uso guardada."
+
+msgid "Assign area of use"
+msgstr "Asignar área de uso"
+
+msgid "Change"
+msgstr "Cambiar"
+
+msgid "Choose its area of use below."
+msgstr "Elige su área de uso aquí debajo."
 
 msgid "Clear filters"
 msgstr "Quitar filtros"
 
+msgid "Click a number to filter the list."
+msgstr "Pulsa un número para filtrar la lista."
+
 msgid "Computer renewal plan"
 msgstr "Plan de renovación de ordenadores"
+
+msgid "Computers in the plan"
+msgstr "Equipos que entran en el plan"
 
 msgid "Computers whose renewal date falls within this period are shown in orange."
 msgstr "Los ordenadores cuya fecha de renovación cae dentro de este periodo se muestran en naranja."
 
-msgid "Create computer types"
-msgstr "Crear tipos de ordenador"
+msgid "Create areas of use"
+msgstr "Crear áreas de uso"
+
+msgid "Exception for this area and type"
+msgstr "Excepción para esta área y tipo"
+
+msgid "Exceptions per computer type (years, optional)"
+msgstr "Excepciones por tipo de ordenador (años, opcional)"
 
 msgid "Expired"
 msgstr "Vencido"
@@ -66,14 +98,23 @@ msgstr "Rellena la fecha de compra en la pestaña \"Gestión\" (Información fin
 msgid "Filter"
 msgstr "Filtrar"
 
+msgid "Go to computers"
+msgstr "Ir a ordenadores"
+
 msgid "Installed / not configured"
 msgstr "Instalado / sin configurar"
 
 msgid "Less than a month left"
 msgstr "Queda menos de un mes"
 
+msgid "Manage areas of use"
+msgstr "Gestionar áreas de uso"
+
 msgid "Manage computer types"
 msgstr "Gestionar tipos de ordenador"
+
+msgid "Manage states"
+msgstr "Gestionar estados"
 
 msgid "Missing data"
 msgstr "Faltan datos"
@@ -87,24 +128,36 @@ msgstr "Siguiente"
 msgid "No computer matches these filters."
 msgstr "Ningún ordenador coincide con estos filtros."
 
-msgid "No renewal period"
-msgstr "Sin periodo de renovación"
+msgid "None (remove area)"
+msgstr "Ninguna (quitar área)"
 
-msgid "Not in plan"
-msgstr "Fuera del plan"
+msgid "Not shown (excluded states):"
+msgstr "No se muestran (estados excluidos):"
+
+msgid "Office"
+msgstr "Oficina"
+
+msgid "Only computers in the checked states appear in the renewal plan. Uncheck states such as \"Disposed\" or \"Scrapped\" to hide them."
+msgstr "Solo aparecen en el plan de renovación los ordenadores con los estados marcados. Desmarca estados como \"Baja\" o \"Desguace\" para ocultarlos."
 
 msgid "Open renewal plan"
 msgstr "Abrir plan de renovación"
+
+msgid "Optionally, set a different period for a computer type within an area (e.g. laptops of the office). Leave empty to use the area period."
+msgstr "Opcionalmente, indica un periodo distinto para un tipo de ordenador dentro de un área (por ejemplo, los portátiles de oficina). Déjalo vacío para usar el periodo del área."
 
 #, php-format
 msgid "Page %1$d of %2$d"
 msgstr "Página %1$d de %2$d"
 
-msgid "Periods per type"
-msgstr "Periodos por tipo"
+msgid "Period of the area"
+msgstr "Periodo del área"
 
 msgid "Previous"
 msgstr "Anterior"
+
+msgid "Production"
+msgstr "Producción"
 
 msgid "Remaining"
 msgstr "Restante"
@@ -115,19 +168,23 @@ msgstr "Renovación"
 msgid "Renewal date"
 msgstr "Fecha de renovación"
 
-msgid "Renewal date = purchase date + years of the computer type. Leave empty to exclude a type from the plan."
-msgstr "Fecha de renovación = fecha de compra + años del tipo de ordenador. Deja vacío para excluir un tipo del plan."
-
-msgid "Renewal period"
-msgid_plural "Renewal periods"
-msgstr[0] "Periodo de renovación"
-msgstr[1] "Periodos de renovación"
+msgid "Renewal date = purchase date + years of the area of use of the computer."
+msgstr "Fecha de renovación = fecha de compra + años del área de uso del ordenador."
 
 msgid "Renewal period (years)"
 msgstr "Periodo de renovación (años)"
 
-msgid "Renewal period per computer type"
-msgstr "Periodo de renovación por tipo de ordenador"
+msgid "Renewal period exception"
+msgid_plural "Renewal period exceptions"
+msgstr[0] "Excepción de periodo de renovación"
+msgstr[1] "Excepciones de periodo de renovación"
+
+msgid "Renewal period per area of use"
+msgstr "Periodo de renovación por área de uso"
+
+#, php-format
+msgid "Renewal periods must be between %1$d and %2$d years. Each area needs a period; exceptions can be left empty."
+msgstr "Los periodos de renovación deben estar entre %1$d y %2$d años. Cada área necesita un periodo; las excepciones pueden quedar vacías."
 
 msgid "Renewal plan"
 msgstr "Plan de renovación"
@@ -135,29 +192,48 @@ msgstr "Plan de renovación"
 msgid "Renewal plan setup"
 msgstr "Configuración del plan de renovación"
 
+msgid "Renewal status"
+msgstr "Estado de renovación"
+
 msgid "Renewal year"
 msgstr "Año de renovación"
 
-msgid "Set the computer type in the main tab and its renewal period in the plan setup."
-msgstr "Indica el tipo del ordenador en la pestaña principal y su periodo de renovación en la configuración del plan."
-
 msgid "Status"
 msgstr "Estado"
+
+msgid "Summary by area and type"
+msgstr "Resumen por área y tipo"
+
+msgid "Technical office"
+msgstr "Oficina técnica"
+
+msgid "The area of use could not be saved."
+msgstr "No se ha podido guardar el área de uso."
 
 #, php-format
 msgid "The renewal date cannot be calculated: %s."
 msgstr "No se puede calcular la fecha de renovación: %s."
 
 #, php-format
-msgid "The renewal period must be between %1$d and %2$d years (leave it empty to exclude the type)."
-msgstr "El periodo de renovación debe estar entre %1$d y %2$d años (déjalo vacío para excluir el tipo)."
+msgid "The renewal period must be between %1$d and %2$d years."
+msgstr "El periodo de renovación debe estar entre %1$d y %2$d años."
 
 #, php-format
 msgid "The warning period must be between %1$d and %2$d months."
 msgstr "El periodo de aviso debe estar entre %1$d y %2$d meses."
 
-msgid "There is no computer type yet."
-msgstr "Todavía no hay tipos de ordenador."
+msgid "There is no area of use yet."
+msgstr "Todavía no hay áreas de uso."
+
+#, php-format
+msgid "This computer is not in the renewal plan because of its state (%s)."
+msgstr "Este ordenador no entra en el plan de renovación por su estado (%s)."
+
+msgid "To assign the area of use to many computers at once, go to the computer list, select them and use Actions > \"Assign area of use\". The \"Area of use\" column can be added to that list."
+msgstr "Para asignar el área de uso a muchos ordenadores a la vez, ve al listado de ordenadores, selecciónalos y usa Acciones > \"Asignar área de uso\". Puedes añadir la columna \"Área de uso\" a ese listado."
+
+msgid "Total"
+msgstr "Total"
 
 msgid "Up to date"
 msgstr "En plazo"
@@ -168,14 +244,20 @@ msgstr "Avisar antes de la renovación (meses)"
 msgid "Warning"
 msgstr "Aviso"
 
-msgid "Without renewal period"
-msgstr "Sin periodo de renovación"
+msgid "Without area"
+msgstr "Sin área"
 
-msgid "no computer type"
-msgstr "sin tipo de ordenador"
+msgid "Without state"
+msgstr "Sin estado"
+
+msgid "Without type"
+msgstr "Sin tipo"
+
+msgid "Years"
+msgstr "Años"
+
+msgid "no area of use"
+msgstr "sin área de uso"
 
 msgid "no purchase date"
 msgstr "sin fecha de compra"
-
-msgid "no renewal period for this type"
-msgstr "su tipo no tiene periodo de renovación"

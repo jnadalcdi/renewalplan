@@ -13,50 +13,98 @@
         <div class="card-body">
             {{ fields.largeTitle(__('Renewal plan setup', 'renewalplan'), 'ti ti-settings', true) }}
 
-            {{ fields.smallTitle(__('Renewal period per computer type', 'renewalplan'), 'ti ti-device-desktop') }}
+            {{ fields.smallTitle(__('Renewal period per area of use', 'renewalplan'), 'ti ti-building-factory-2') }}
 
-            {% if types is empty %}
+            {% if areas is empty %}
                 <div class="alert alert-warning">
-                    {{ __('There is no computer type yet.', 'renewalplan') }}
-                    {% if can_add_type %}
-                        <a href="{{ types_url }}" class="alert-link">{{ __('Create computer types', 'renewalplan') }}</a>
+                    {{ __('There is no area of use yet.', 'renewalplan') }}
+                    {% if can_areas %}
+                        <a href="{{ areas_url }}" class="alert-link">{{ __('Create areas of use', 'renewalplan') }}</a>
                     {% endif %}
                 </div>
             {% else %}
-                <p class="text-muted">
-                    {{ __('Renewal date = purchase date + years of the computer type. Leave empty to exclude a type from the plan.', 'renewalplan') }}
-                </p>
-                <div class="table-responsive" style="max-width: 40rem">
-                    <table class="table table-sm table-striped table-vcenter mb-2">
+                <ul class="text-muted">
+                    <li>{{ __('Renewal date = purchase date + years of the area of use of the computer.', 'renewalplan') }}</li>
+                    <li>{{ __('Optionally, set a different period for a computer type within an area (e.g. laptops of the office). Leave empty to use the area period.', 'renewalplan') }}</li>
+                </ul>
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered table-vcenter mb-2 w-auto">
                         <thead>
                             <tr>
-                                <th>{{ 'ComputerType'|itemtype_name(1) }}</th>
-                                <th style="width: 12rem">{{ __('Renewal period (years)', 'renewalplan') }}</th>
+                                <th rowspan="2" class="align-bottom">{{ area_label }}</th>
+                                <th rowspan="2" class="align-bottom text-center bg-primary-lt">
+                                    {{ __('Years', 'renewalplan') }}<br>
+                                    <small class="fw-normal">{{ __('(area)', 'renewalplan') }}</small>
+                                </th>
+                                {% if types is not empty %}
+                                    <th colspan="{{ types|length }}" class="text-center">
+                                        {{ __('Exceptions per computer type (years, optional)', 'renewalplan') }}
+                                    </th>
+                                {% endif %}
+                            </tr>
+                            <tr>
+                                {% for type in types %}
+                                    <th class="text-center fw-normal">{{ type.name }}</th>
+                                {% endfor %}
                             </tr>
                         </thead>
                         <tbody>
-                            {% for type in types %}
+                            {% for area in areas %}
                                 <tr>
-                                    <td><label for="renewalplan_type_{{ type.id }}" class="mb-0">{{ type.name }}</label></td>
-                                    <td>
-                                        <input type="number" class="form-control form-control-sm"
-                                               id="renewalplan_type_{{ type.id }}"
-                                               name="type_years[{{ type.id }}]"
-                                               value="{{ type.years }}"
-                                               min="{{ years_min }}" max="{{ years_max }}" step="1"
-                                               placeholder="{{ __('Not in plan', 'renewalplan') }}">
+                                    <th scope="row">
+                                        <label for="renewalplan_area_{{ area.id }}" class="mb-0">{{ area.name }}</label>
+                                    </th>
+                                    <td class="bg-primary-lt">
+                                        <input type="number" class="form-control form-control-sm" style="width: 5.5rem"
+                                               id="renewalplan_area_{{ area.id }}"
+                                               name="area_years[{{ area.id }}]" value="{{ area.years }}"
+                                               min="{{ years_min }}" max="{{ years_max }}" step="1" required>
                                     </td>
+                                    {% for type in types %}
+                                        <td>
+                                            <input type="number" class="form-control form-control-sm" style="width: 5.5rem"
+                                                   name="exceptions[{{ area.id }}][{{ type.id }}]"
+                                                   value="{{ exceptions[area.id][type.id] ?? '' }}"
+                                                   min="{{ years_min }}" max="{{ years_max }}" step="1"
+                                                   placeholder="{{ area.years }}"
+                                                   aria-label="{{ area.name }} – {{ type.name }}">
+                                        </td>
+                                    {% endfor %}
                                 </tr>
                             {% endfor %}
                         </tbody>
                     </table>
                 </div>
-                {% if can_add_type %}
-                    <a href="{{ types_url }}" class="small">
-                        <i class="ti ti-external-link"></i>
-                        {{ __('Manage computer types', 'renewalplan') }}
-                    </a>
-                {% endif %}
+                <div class="d-flex flex-wrap gap-3 small">
+                    {% if can_areas %}
+                        <a href="{{ areas_url }}"><i class="ti ti-external-link"></i> {{ __('Manage areas of use', 'renewalplan') }}</a>
+                    {% endif %}
+                    {% if can_add_type %}
+                        <a href="{{ types_url }}"><i class="ti ti-external-link"></i> {{ __('Manage computer types', 'renewalplan') }}</a>
+                    {% endif %}
+                </div>
+            {% endif %}
+
+            {{ fields.smallTitle(__('Computers in the plan', 'renewalplan'), 'ti ti-filter') }}
+
+            <p class="text-muted">
+                {{ __('Only computers in the checked states appear in the renewal plan. Uncheck states such as "Disposed" or "Scrapped" to hide them.', 'renewalplan') }}
+            </p>
+            {{ fields.hiddenField('_states_form', 1) }}
+            <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-1 mb-2">
+                {% for state in states %}
+                    <div class="col">
+                        <input type="hidden" name="states_shown[]" value="{{ state.id }}">
+                        <label class="form-check mb-0">
+                            <input type="checkbox" class="form-check-input" name="included_states[]" value="{{ state.id }}"
+                                   {{ state.included ? 'checked' : '' }}>
+                            <span class="form-check-label {{ state.id == 0 ? 'fst-italic' : '' }}">{{ state.name }}</span>
+                        </label>
+                    </div>
+                {% endfor %}
+            </div>
+            {% if can_states %}
+                <a href="{{ states_url }}" class="small"><i class="ti ti-external-link"></i> {{ __('Manage states', 'renewalplan') }}</a>
             {% endif %}
 
             {{ fields.smallTitle(__('Warning', 'renewalplan'), 'ti ti-alert-triangle') }}

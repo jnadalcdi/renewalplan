@@ -31,17 +31,57 @@
  * -------------------------------------------------------------------------
  */
 
+use GlpiPlugin\Renewalplan\Area;
+use GlpiPlugin\Renewalplan\AreaTypePeriod;
+use GlpiPlugin\Renewalplan\ComputerArea;
 use GlpiPlugin\Renewalplan\Config;
-use GlpiPlugin\Renewalplan\TypePeriod;
+
+/** Itemtype of the 0.1.x "renewal category" dropdown, renamed to Area in 0.3.0. */
+const PLUGIN_RENEWALPLAN_OLD_CATEGORY_ITEMTYPE = 'GlpiPlugin\Renewalplan\Category';
 
 /**
  * Plugin install / upgrade process (idempotent: safe to run again).
  */
 function plugin_renewalplan_install(): bool
 {
-    TypePeriod::install();
+    /** @var \DBmysql $DB */
+    global $DB;
 
-    plugin_renewalplan_drop_categories();
+    $areas = Area::getTable();
+    $links = ComputerArea::getTable();
+    $fk    = Area::getForeignKeyField();
+
+    // Upgrade from 0.1.x: its "renewal categories" were areas of use; keep
+    // them and the computer assignments. Each step is checked on its own so
+    // that a migration interrupted halfway can be resumed by running it again.
+    if ($DB->tableExists('glpi_plugin_renewalplan_computerrenewals') && !$DB->tableExists($links)) {
+        $DB->doQuery("RENAME TABLE `glpi_plugin_renewalplan_computerrenewals` TO `$links`");
+    }
+    if ($DB->tableExists($links) && $DB->fieldExists($links, 'plugin_renewalplan_categories_id', false)) {
+        $DB->doQuery(
+            "ALTER TABLE `$links`
+                CHANGE `plugin_renewalplan_categories_id` `$fk` int "
+                . DBConnection::getDefaultPrimaryKeySignOption() . " NOT NULL DEFAULT '0',
+                DROP INDEX `plugin_renewalplan_categories_id`,
+                ADD KEY `$fk` (`$fk`)",
+        );
+    }
+
+    if (!$DB->tableExists($areas)) {
+        if ($DB->tableExists('glpi_plugin_renewalplan_categories')) {
+            $DB->doQuery("RENAME TABLE `glpi_plugin_renewalplan_categories` TO `$areas`");
+            $DB->update('glpi_displaypreferences', ['itemtype' => Area::class], ['itemtype' => PLUGIN_RENEWALPLAN_OLD_CATEGORY_ITEMTYPE]);
+            $DB->update('glpi_savedsearches', ['itemtype' => Area::class], ['itemtype' => PLUGIN_RENEWALPLAN_OLD_CATEGORY_ITEMTYPE]);
+        } else {
+            plugin_renewalplan_create_areas();
+        }
+    }
+
+    ComputerArea::install();
+    AreaTypePeriod::install();
+
+    // 0.2.x periods per computer type, replaced by areas of use
+    $DB->dropTable('glpi_plugin_renewalplan_typeperiods', true);
 
     // Drop example settings of version 0.0.1
     Config::deleteObsoleteValues();
@@ -51,14 +91,71 @@ function plugin_renewalplan_install(): bool
 }
 
 /**
+ * Create the areas table with the default areas of use.
+ */
+function plugin_renewalplan_create_areas(): void
+{
+    /** @var \DBmysql $DB */
+    global $DB;
+
+    $table = Area::getTable();
+    $sign  = DBConnection::getDefaultPrimaryKeySignOption();
+    $DB->doQuery(
+        "CREATE TABLE `$table` (
+            `id` int {$sign} NOT NULL AUTO_INCREMENT,
+            `name` varchar(255) DEFAULT NULL,
+            `comment` text,
+            `renewal_years` int NOT NULL DEFAULT '6',
+            `date_mod` timestamp NULL DEFAULT NULL,
+            `date_creation` timestamp NULL DEFAULT NULL,
+            PRIMARY KEY (`id`),
+            KEY `name` (`name`),
+            KEY `date_mod` (`date_mod`),
+            KEY `date_creation` (`date_creation`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=" . DBConnection::getDefaultCharset()
+        . ' COLLATE=' . DBConnection::getDefaultCollation() . ' ROW_FORMAT=DYNAMIC',
+    );
+
+    $area = new Area();
+    foreach (
+        [
+            [__('Office', 'renewalplan'), 6],
+            [__('Technical office', 'renewalplan'), 8],
+            [__('Production', 'renewalplan'), 10],
+        ] as [$name, $years]
+    ) {
+        $area->add(['name' => $name, 'renewal_years' => $years]);
+    }
+}
+
+/**
  * Plugin uninstall process: removes the plugin tables and settings.
- * Computers and computer types are not modified.
+ * Computers, computer types and states are not modified.
  */
 function plugin_renewalplan_uninstall(): bool
 {
-    TypePeriod::uninstall();
+    /** @var \DBmysql $DB */
+    global $DB;
 
-    plugin_renewalplan_drop_categories();
+    foreach (
+        [
+            AreaTypePeriod::getTable(),
+            ComputerArea::getTable(),
+            Area::getTable(),
+            // older versions
+            'glpi_plugin_renewalplan_typeperiods',
+            'glpi_plugin_renewalplan_computerrenewals',
+            'glpi_plugin_renewalplan_categories',
+        ] as $table
+    ) {
+        $DB->dropTable($table, true);
+    }
+
+    (new DisplayPreference())->deleteByCriteria(['OR' => [
+        ['itemtype' => Computer::class, 'num' => ComputerArea::SEARCH_OPTION],
+        ['itemtype' => [Area::class, PLUGIN_RENEWALPLAN_OLD_CATEGORY_ITEMTYPE]],
+    ]]);
+    (new SavedSearch())->deleteByCriteria(['itemtype' => [Area::class, PLUGIN_RENEWALPLAN_OLD_CATEGORY_ITEMTYPE]], true);
 
     Config::uninstall();
 
@@ -66,44 +163,54 @@ function plugin_renewalplan_uninstall(): bool
 }
 
 /**
- * Remove the "renewal category" feature of version 0.1.0, replaced in 0.2.0
- * by renewal periods per computer type: its tables, list columns and saved searches.
+ * Dropdowns managed in Setup > Dropdowns.
+ *
+ * @return array<class-string, string>
  */
-function plugin_renewalplan_drop_categories(): void
+function plugin_renewalplan_getDropdown(): array
 {
-    /** @var \DBmysql $DB */
-    global $DB;
+    return [Area::class => Area::getTypeName(Session::getPluralNumber())];
+}
 
-    $old_category_itemtype = 'GlpiPlugin\Renewalplan\Category';
-
-    // Best effort: keep the years of 0.1.0 categories named like a computer type
-    // (e.g. category "Production" -> computer type "Production").
-    if ($DB->tableExists('glpi_plugin_renewalplan_categories') && $DB->tableExists(TypePeriod::getTable())) {
-        $periods = TypePeriod::getAll();
-        $types   = [];
-        foreach ((new ComputerType())->find() as $type) {
-            $types[mb_strtolower(trim((string) $type['name']))] = (int) $type['id'];
-        }
-        $migrated = [];
-        foreach ($DB->request(['FROM' => 'glpi_plugin_renewalplan_categories']) as $category) {
-            $types_id = $types[mb_strtolower(trim((string) $category['name']))] ?? 0;
-            $years    = (int) $category['renewal_years'];
-            if ($types_id > 0 && !isset($periods[$types_id]) && $years >= TypePeriod::YEARS_MIN && $years <= TypePeriod::YEARS_MAX) {
-                $migrated[$types_id] = $years;
-            }
-        }
-        TypePeriod::saveAll($migrated);
+/**
+ * Massive actions added to core itemtypes.
+ *
+ * @return array<string, string>
+ */
+function plugin_renewalplan_MassiveActions($itemtype): array
+{
+    if ($itemtype === Computer::class && Computer::canUpdate()) {
+        return [
+            ComputerArea::class . MassiveAction::CLASS_ACTION_SEPARATOR . ComputerArea::MA_ASSIGN
+                => __s('Assign area of use', 'renewalplan'),
+        ];
     }
 
-    foreach (['glpi_plugin_renewalplan_computerrenewals', 'glpi_plugin_renewalplan_categories'] as $table) {
-        $DB->dropTable($table, true);
+    return [];
+}
+
+/**
+ * Search options added to core itemtypes.
+ *
+ * @return array<int, array<string, mixed>>
+ */
+function plugin_renewalplan_getAddSearchOptionsNew($itemtype): array
+{
+    if ($itemtype === Computer::class) {
+        return ComputerArea::getComputerSearchOptions();
     }
 
-    (new DisplayPreference())->deleteByCriteria(['OR' => [
-        ['itemtype' => Computer::class, 'num' => 98101],
-        ['itemtype' => $old_category_itemtype],
-    ]]);
-    (new SavedSearch())->deleteByCriteria(['itemtype' => $old_category_itemtype], true);
+    return [];
+}
+
+/**
+ * ITEM_PURGE hook for computers.
+ */
+function plugin_renewalplan_item_purge_computer(CommonDBTM $item): void
+{
+    if ($item instanceof Computer) {
+        ComputerArea::cleanForComputer($item);
+    }
 }
 
 /**
@@ -112,6 +219,6 @@ function plugin_renewalplan_drop_categories(): void
 function plugin_renewalplan_item_purge_computertype(CommonDBTM $item): void
 {
     if ($item instanceof ComputerType) {
-        TypePeriod::cleanForType($item);
+        AreaTypePeriod::cleanForType($item);
     }
 }

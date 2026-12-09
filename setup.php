@@ -37,7 +37,7 @@ use GlpiPlugin\Renewalplan\Config;
 use GlpiPlugin\Renewalplan\Renewal;
 
 /** @phpstan-ignore theCodingMachineSafe.function (safe to assume this isn't already defined) */
-define('PLUGIN_RENEWALPLAN_VERSION', '0.2.1');
+define('PLUGIN_RENEWALPLAN_VERSION', '0.3.0');
 
 // Minimal GLPI version, inclusive
 /** @phpstan-ignore theCodingMachineSafe.function (safe to assume this isn't already defined) */
@@ -64,8 +64,14 @@ function plugin_init_renewalplan(): void
         $PLUGIN_HOOKS['menu_toadd']['renewalplan'] = ['assets' => Renewal::class];
     }
 
-    // Forget the renewal period of a purged computer type
-    $PLUGIN_HOOKS[Hooks::ITEM_PURGE]['renewalplan'] = [ComputerType::class => 'plugin_renewalplan_item_purge_computertype'];
+    // "Assign area of use" on the computer list (see plugin_renewalplan_MassiveActions)
+    $PLUGIN_HOOKS['use_massive_action']['renewalplan'] = 1;
+
+    // Clean plugin data when a computer or a computer type is purged
+    $PLUGIN_HOOKS[Hooks::ITEM_PURGE]['renewalplan'] = [
+        Computer::class     => 'plugin_renewalplan_item_purge_computer',
+        ComputerType::class => 'plugin_renewalplan_item_purge_computertype',
+    ];
 
     // Wrench icon in Setup > Plugins
     if (Session::haveRight('config', UPDATE)) {

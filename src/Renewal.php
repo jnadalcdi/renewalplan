@@ -47,8 +47,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Renewal plan: computes the expiry date of each computer from its purchase
- * date (Financial information) and the renewal period configured for its
- * computer type (Setup > General > Renewal plan), and
+ * date (Financial information) and the renewal period of its area of use
+ * (or the exception for its area + computer type), and
  * renders the renewal dashboard (Assets > Renewal plan).
  */
 final class Renewal extends CommonGLPI
@@ -58,12 +58,13 @@ final class Renewal extends CommonGLPI
     public const STATUS_OK      = 'ok';
     public const STATUS_NODATA  = 'nodata';
 
-    /** Type filter value meaning "no type, or type without renewal period". */
+    /** Area / type filter value meaning "without area" / "without type". */
+    public const AREA_NONE = -1;
     public const TYPE_NONE = -1;
 
     public const PAGE_SIZE = 50;
 
-    private const SORTS = ['expiry', 'name', 'type', 'location', 'buy_date'];
+    private const SORTS = ['expiry', 'name', 'area', 'type', 'location', 'buy_date'];
 
     public static $rightname = 'computer';
 
@@ -124,7 +125,7 @@ final class Renewal extends CommonGLPI
      *
      * @param array<string, mixed> $params
      *
-     * @return array{q: string, type: int, locations_id: int, status: string, year: int, sort: string, order: string, page: int}
+     * @return array{q: string, area: int, type: int, locations_id: int, status: string, year: int, sort: string, order: string, page: int}
      */
     public static function getFilters(array $params): array
     {
@@ -136,6 +137,7 @@ final class Renewal extends CommonGLPI
 
         return [
             'q'            => mb_substr($string('q'), 0, 100),
+            'area'         => max(self::AREA_NONE, $int('area')),
             'type'         => max(self::TYPE_NONE, $int('type')),
             'locations_id' => max(0, $int('locations_id')),
             'status'       => array_key_exists($status, self::getStatusLabels()) ? $status : '',
@@ -230,13 +232,23 @@ final class Renewal extends CommonGLPI
     /**
      * Rows of the dashboard, with counters and pagination.
      *
-     * @param array{q: string, type: int, locations_id: int, status: string, year: int, sort: string, order: string, page: int} $filters
+     * @param array{q: string, area: int, type: int, locations_id: int, status: string, year: int, sort: string, order: string, page: int} $filters
      *
-     * @return array{rows: array<int, array<string, mixed>>, total: int, page: int, pages: int, counters: array<string, int>, years: array<int, int>}
+     * @return array{rows: array<int, array<string, mixed>>, total: int, page: int, pages: int, counters: array<string, int>, years: array<int, int>, matrix: array<string, mixed>}
      */
     public static function getDashboardData(array $filters, bool $paginate = true): array
     {
         $rows = self::fetchRows(self::buildCriteria($filters), true);
+
+        // Area x type summary: all filters except area, type, status and year,
+        // so it always shows the whole picture (e.g. towers vs laptops per area).
+        $matrix = self::buildMatrix($rows);
+
+        $rows = array_values(array_filter(
+            $rows,
+            static fn(array $row): bool => self::matchesId($row['area_id'], $filters['area'])
+                && self::matchesId($row['type_id'], $filters['type']),
+        ));
 
         // Counters and year list reflect all filters except status and year,
         // so clicking a counter never shows "0 results" by surprise.
@@ -273,13 +285,79 @@ final class Renewal extends CommonGLPI
             'pages'    => $pages,
             'counters' => $counters,
             'years'    => array_values($years),
+            'matrix'   => $matrix,
         ];
     }
 
     /**
-     * SQL criteria for the text, type and location filters.
+     * Area / type filter: 0 = all, -1 = none (id 0), else exact id.
+     */
+    private static function matchesId(int $id, int $filter): bool
+    {
+        return match (true) {
+            $filter === 0 => true,
+            $filter < 0   => $id === 0,
+            default       => $id === $filter,
+        };
+    }
+
+    /**
+     * Count of computers per area (rows) and computer type (columns), with the
+     * number of expired / expiring soon ones in each cell.
      *
-     * @param array{q: string, type: int, locations_id: int} $filters
+     * @param array<int, array<string, mixed>> $rows
+     *
+     * @return array{areas: array<int, array{id: int, name: string}>, types: array<int, array{id: int, name: string}>, cells: array<int, array<int, array{total: int, expired: int, soon: int}>>, area_totals: array<int, int>, type_totals: array<int, int>, total: int}
+     */
+    private static function buildMatrix(array $rows): array
+    {
+        $areas = [];
+        $types = [];
+        $cells = [];
+        $area_totals = [];
+        $type_totals = [];
+        foreach ($rows as $row) {
+            $a = $row['area_id'];
+            $t = $row['type_id'];
+            $areas[$a] = $row['area'];
+            $types[$t] = $row['type'];
+            $cells[$a][$t] ??= ['total' => 0, 'expired' => 0, 'soon' => 0];
+            $cells[$a][$t]['total']++;
+            if ($row['status'] === self::STATUS_EXPIRED) {
+                $cells[$a][$t]['expired']++;
+            } elseif ($row['status'] === self::STATUS_SOON) {
+                $cells[$a][$t]['soon']++;
+            }
+            $area_totals[$a] = ($area_totals[$a] ?? 0) + 1;
+            $type_totals[$t] = ($type_totals[$t] ?? 0) + 1;
+        }
+
+        // Sorted by name, "none" (id 0) last
+        $axis = static function (array $items): array {
+            $list = [];
+            foreach ($items as $id => $name) {
+                $list[] = ['id' => (int) $id, 'name' => (string) $name];
+            }
+            usort($list, static fn(array $x, array $y): int => [$x['id'] === 0, $x['name']] <=> [$y['id'] === 0, $y['name']]);
+
+            return $list;
+        };
+
+        return [
+            'areas'       => $axis($areas),
+            'types'       => $axis($types),
+            'cells'       => $cells,
+            'area_totals' => $area_totals,
+            'type_totals' => $type_totals,
+            'total'       => count($rows),
+        ];
+    }
+
+    /**
+     * SQL criteria for the text and location filters (area and type are
+     * filtered in PHP so the summary matrix can ignore them).
+     *
+     * @param array{q: string, locations_id: int} $filters
      *
      * @return array<int|string, mixed>
      */
@@ -299,12 +377,6 @@ final class Renewal extends CommonGLPI
             ]];
         }
 
-        if ($filters['type'] === self::TYPE_NONE) {
-            $criteria[TypePeriod::getTable() . '.id'] = null;
-        } elseif ($filters['type'] > 0) {
-            $criteria['glpi_computers.computertypes_id'] = $filters['type'];
-        }
-
         if ($filters['locations_id'] > 0) {
             $criteria['glpi_computers.locations_id'] = (new DbUtils())->getSonsOf('glpi_locations', $filters['locations_id']);
         }
@@ -322,7 +394,9 @@ final class Renewal extends CommonGLPI
         /** @var \DBmysql $DB */
         global $DB;
 
-        $periods = TypePeriod::getTable();
+        $links = ComputerArea::getTable();
+        $areas = Area::getTable();
+        $fk    = Area::getForeignKeyField();
 
         // List of AND groups: avoids key collisions between criteria sets.
         $where = [
@@ -334,8 +408,13 @@ final class Renewal extends CommonGLPI
         if ($criteria !== []) {
             $where[] = $criteria;
         }
+        $excluded_states = Config::getExcludedStates();
         if ($restrict_entities) {
+            // Dashboard / export: entity restriction and states left out of the plan
             $where[] = (new DbUtils())->getEntitiesRestrictCriteria('glpi_computers', '', '', true);
+            if ($excluded_states !== []) {
+                $where[] = ['NOT' => ['glpi_computers.states_id' => $excluded_states]];
+            }
         }
 
         $iterator = $DB->request([
@@ -345,6 +424,8 @@ final class Renewal extends CommonGLPI
                 'glpi_computers.serial',
                 'glpi_computers.otherserial',
                 'glpi_computers.users_id',
+                'glpi_computers.states_id',
+                'glpi_states.completename AS state',
                 'glpi_locations.completename AS location',
                 'glpi_users.name AS user_login',
                 'glpi_users.realname AS user_realname',
@@ -352,11 +433,14 @@ final class Renewal extends CommonGLPI
                 'glpi_infocoms.buy_date',
                 'glpi_computers.computertypes_id',
                 'glpi_computertypes.name AS type',
-                "$periods.renewal_years",
+                "$areas.id AS area_id",
+                "$areas.name AS area",
+                "$areas.renewal_years AS area_years",
             ],
             'FROM'      => 'glpi_computers',
             'LEFT JOIN' => [
                 'glpi_locations' => ['ON' => ['glpi_locations' => 'id', 'glpi_computers' => 'locations_id']],
+                'glpi_states'    => ['ON' => ['glpi_states' => 'id', 'glpi_computers' => 'states_id']],
                 'glpi_users'     => ['ON' => ['glpi_users' => 'id', 'glpi_computers' => 'users_id']],
                 'glpi_infocoms'  => ['ON' => [
                     'glpi_infocoms'  => 'items_id',
@@ -364,7 +448,8 @@ final class Renewal extends CommonGLPI
                     ['AND' => ['glpi_infocoms.itemtype' => Computer::class]],
                 ]],
                 'glpi_computertypes' => ['ON' => ['glpi_computertypes' => 'id', 'glpi_computers' => 'computertypes_id']],
-                $periods             => ['ON' => [$periods => 'computertypes_id', 'glpi_computers' => 'computertypes_id']],
+                $links               => ['ON' => [$links => 'computers_id', 'glpi_computers' => 'id']],
+                $areas               => ['ON' => [$areas => 'id', $links => $fk]],
             ],
             'WHERE'     => $where,
         ]);
@@ -372,9 +457,21 @@ final class Renewal extends CommonGLPI
         $today          = new DateTimeImmutable('today');
         $warning_months = (int) Config::getValues()['warning_months'];
 
+        $exceptions     = AreaTypePeriod::getAll();
+        $no_area        = __('Without area', 'renewalplan');
+        $no_type        = __('Without type', 'renewalplan');
+
         $rows = [];
         foreach ($iterator as $data) {
-            $years    = $data['renewal_years'] !== null ? (int) $data['renewal_years'] : null;
+            $area_id  = (int) ($data['area_id'] ?? 0);
+            $type_id  = (int) ($data['computertypes_id'] ?? 0);
+            $period   = AreaTypePeriod::resolve(
+                $data['area_years'] !== null ? (int) $data['area_years'] : null,
+                $area_id,
+                $type_id,
+                $exceptions,
+            );
+            $years    = $period['years'];
             $computed = self::compute($data['buy_date'], $years, $today, $warning_months);
 
             $user = trim(($data['user_realname'] ?? '') . ' ' . ($data['user_firstname'] ?? ''));
@@ -389,32 +486,32 @@ final class Renewal extends CommonGLPI
                 'serial'        => (string) ($data['serial'] ?? ''),
                 'otherserial'   => (string) ($data['otherserial'] ?? ''),
                 'location'      => (string) ($data['location'] ?? ''),
+                'state'         => (string) ($data['state'] ?? ''),
+                'excluded'      => in_array((int) $data['states_id'], $excluded_states, true),
                 'user'          => $user,
-                'type'          => (string) ($data['type'] ?? ''),
+                'area_id'       => $area_id,
+                'area'          => $area_id > 0 ? (string) $data['area'] : $no_area,
+                'type_id'       => $type_id,
+                'type'          => $type_id > 0 ? (string) $data['type'] : $no_type,
                 'renewal_years' => $years,
+                'years_source'  => $period['source'],
                 'buy_date'      => $data['buy_date'] !== null ? substr((string) $data['buy_date'], 0, 10) : null,
                 'expiry'        => $computed['expiry'],
                 'status'        => $computed['status'],
                 'months_left'   => $computed['months_left'],
                 'remaining'     => self::formatRemaining($computed['months_left'], $computed['status']),
-                'missing'       => self::describeMissing(
-                    (int) $data['computertypes_id'] > 0,
-                    $years !== null,
-                    !empty($data['buy_date']),
-                ),
+                'missing'       => self::describeMissing($area_id > 0, !empty($data['buy_date'])),
             ];
         }
 
         return $rows;
     }
 
-    private static function describeMissing(bool $has_type, bool $has_period, bool $has_buy_date): string
+    private static function describeMissing(bool $has_area, bool $has_buy_date): string
     {
         $missing = [];
-        if (!$has_type) {
-            $missing[] = __('no computer type', 'renewalplan');
-        } elseif (!$has_period) {
-            $missing[] = __('no renewal period for this type', 'renewalplan');
+        if (!$has_area) {
+            $missing[] = __('no area of use', 'renewalplan');
         }
         if (!$has_buy_date) {
             $missing[] = __('no purchase date', 'renewalplan');
@@ -430,6 +527,7 @@ final class Renewal extends CommonGLPI
     {
         $key = match ($sort) {
             'name'     => 'name',
+            'area'     => 'area',
             'type'     => 'type',
             'location' => 'location',
             'buy_date' => 'buy_date',
@@ -453,20 +551,15 @@ final class Renewal extends CommonGLPI
     }
 
     /**
-     * @param array{q: string, type: int, locations_id: int, status: string, year: int, sort: string, order: string, page: int} $filters
+     * @param array{q: string, area: int, type: int, locations_id: int, status: string, year: int, sort: string, order: string, page: int} $filters
      */
     public static function showDashboard(array $filters): void
     {
         $data = self::getDashboardData($filters);
 
-        $periods = TypePeriod::getAll();
-        $types   = [];
-        foreach ((new ComputerType())->find(['id' => array_keys($periods) ?: [0]], ['name']) as $type) {
-            $types[] = [
-                'id'    => (int) $type['id'],
-                'name'  => (string) $type['name'],
-                'years' => $periods[(int) $type['id']],
-            ];
+        $types = [];
+        foreach ((new ComputerType())->find([], ['name']) as $type) {
+            $types[] = ['id' => (int) $type['id'], 'name' => (string) $type['name']];
         }
 
         foreach ($data['rows'] as &$row) {
@@ -481,6 +574,10 @@ final class Renewal extends CommonGLPI
             'total'            => $data['total'],
             'counters'         => $data['counters'],
             'years'            => $data['years'],
+            'matrix'           => $data['matrix'],
+            'areas'            => array_values(Area::getList()),
+            'area_label'       => Area::getTypeName(1),
+            'area_none'        => self::AREA_NONE,
             'types'            => $types,
             'type_label'       => ComputerType::getTypeName(1),
             'type_none'        => self::TYPE_NONE,
@@ -499,13 +596,37 @@ final class Renewal extends CommonGLPI
             'base_url'         => self::getSearchURL(),
             'can_config'       => Session::haveRight('config', UPDATE),
             'config_url'       => Config::getConfigPageURL(),
+            'excluded_states'  => self::getStateNames(Config::getExcludedStates()),
+            'can_mass_assign'  => Computer::canUpdate(),
+            'computers_url'    => Computer::getSearchURL(),
         ]);
+    }
+
+    /**
+     * @param array<int, int> $ids glpi_states ids (0 = no state)
+     *
+     * @return array<int, string>
+     */
+    public static function getStateNames(array $ids): array
+    {
+        $names = [];
+        if (in_array(0, $ids, true)) {
+            $names[] = __('Without state', 'renewalplan');
+        }
+        $ids = array_values(array_filter($ids));
+        if ($ids !== []) {
+            foreach ((new \State())->find(['id' => $ids], ['completename']) as $state) {
+                $names[] = (string) $state['completename'];
+            }
+        }
+
+        return $names;
     }
 
     /**
      * The filtered list (all pages) as a CSV file readable by Excel.
      *
-     * @param array{q: string, type: int, locations_id: int, status: string, year: int, sort: string, order: string, page: int} $filters
+     * @param array{q: string, area: int, type: int, locations_id: int, status: string, year: int, sort: string, order: string, page: int} $filters
      */
     public static function getCsvResponse(array $filters): Response
     {
@@ -521,11 +642,13 @@ final class Renewal extends CommonGLPI
         $line = static fn(array $cells) => fputcsv($out, array_map([self::class, 'csvCell'], $cells), ';', '"', '\\');
 
         $line([
-            __('Status', 'renewalplan'),
+            __('Renewal status', 'renewalplan'),
             __('Name'),
+            Area::getTypeName(1),
             ComputerType::getTypeName(1),
             __('Renewal period (years)', 'renewalplan'),
             Location::getTypeName(1),
+            __('Status'),
             __('User'),
             __('Serial number'),
             __('Inventory number'),
@@ -538,9 +661,11 @@ final class Renewal extends CommonGLPI
             $line([
                 $labels[$row['status']],
                 $row['name'],
+                $row['area'],
                 $row['type'],
                 $row['renewal_years'] ?? '',
                 $row['location'],
+                $row['state'],
                 $row['user'],
                 $row['serial'],
                 $row['otherserial'],

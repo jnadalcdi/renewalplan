@@ -39,10 +39,23 @@
         {% if can_config %}
             <a class="btn btn-outline-secondary" href="{{ config_url }}">
                 <i class="ti ti-settings"></i>
-                <span>{{ __('Periods per type', 'renewalplan') }}</span>
+                <span>{{ __('Renewal plan setup', 'renewalplan') }}</span>
             </a>
         {% endif %}
     </div>
+
+    {% if excluded_states is not empty %}
+        <div class="alert alert-secondary py-2 mb-3 d-flex flex-wrap align-items-center gap-1">
+            <i class="ti ti-eye-off me-1"></i>
+            {{ __('Not shown (excluded states):', 'renewalplan') }}
+            {% for name in excluded_states %}
+                <span class="badge bg-secondary-lt">{{ name }}</span>
+            {% endfor %}
+            {% if can_config %}
+                <a href="{{ config_url }}" class="alert-link ms-auto">{{ __('Change', 'renewalplan') }}</a>
+            {% endif %}
+        </div>
+    {% endif %}
 
     {# Counters: click to filter by status #}
     <div class="row g-3 mb-3">
@@ -71,11 +84,88 @@
         {% endfor %}
     </div>
 
+    {# Summary: computers per area of use (rows) and computer type (columns) #}
+    {% if matrix.total > 0 %}
+        {% set active_area = filters.area %}
+        {% set active_type = filters.type %}
+        <div class="card mb-3">
+            <div class="card-header">
+                <h3 class="card-title">
+                    <i class="ti ti-table me-1"></i>
+                    {{ __('Summary by area and type', 'renewalplan') }}
+                </h3>
+                <div class="card-actions small text-muted">
+                    <span class="badge bg-danger text-danger-fg">{{ status_labels['expired'] }}</span>
+                    <span class="badge bg-warning text-warning-fg">{{ status_labels['soon'] }}</span>
+                    {{ __('Click a number to filter the list.', 'renewalplan') }}
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm table-vcenter card-table mb-0 text-center">
+                    <thead>
+                        <tr>
+                            <th class="text-start">{{ area_label }} \ {{ type_label }}</th>
+                            {% for type in matrix.types %}
+                                <th>{{ type.name }}</th>
+                            {% endfor %}
+                            <th>{{ __('Total', 'renewalplan') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for area in matrix.areas %}
+                            {% set area_filter = area.id ?: area_none %}
+                            <tr>
+                                <th class="text-start {{ area.id ? '' : 'text-muted' }}">{{ area.name }}</th>
+                                {% for type in matrix.types %}
+                                    {% set type_filter = type.id ?: type_none %}
+                                    {% set cell = matrix.cells[area.id][type.id] ?? null %}
+                                    {% set selected = active_area == area_filter and active_type == type_filter %}
+                                    <td class="{{ selected ? 'bg-primary-lt' : '' }}">
+                                        {% if cell %}
+                                            <a class="fw-bold fs-3 text-reset" href="{{ base_url }}?{{ filters|merge({'area': area_filter, 'type': type_filter, 'status': '', 'page': 1})|url_encode }}">{{ cell.total }}</a>
+                                            <div class="small">
+                                                {% if cell.expired %}
+                                                    <a class="badge bg-danger text-danger-fg" href="{{ base_url }}?{{ filters|merge({'area': area_filter, 'type': type_filter, 'status': 'expired', 'page': 1})|url_encode }}">{{ cell.expired }}</a>
+                                                {% endif %}
+                                                {% if cell.soon %}
+                                                    <a class="badge bg-warning text-warning-fg" href="{{ base_url }}?{{ filters|merge({'area': area_filter, 'type': type_filter, 'status': 'soon', 'page': 1})|url_encode }}">{{ cell.soon }}</a>
+                                                {% endif %}
+                                            </div>
+                                        {% else %}
+                                            <span class="text-muted">·</span>
+                                        {% endif %}
+                                    </td>
+                                {% endfor %}
+                                <td class="fw-bold {{ active_area == area_filter and active_type == 0 ? 'bg-primary-lt' : '' }}">
+                                    <a class="text-reset" href="{{ base_url }}?{{ filters|merge({'area': area_filter, 'type': 0, 'status': '', 'page': 1})|url_encode }}">{{ matrix.area_totals[area.id] }}</a>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr class="fw-bold">
+                            <th class="text-start">{{ __('Total', 'renewalplan') }}</th>
+                            {% for type in matrix.types %}
+                                {% set type_filter = type.id ?: type_none %}
+                                <td class="{{ active_area == 0 and active_type == type_filter ? 'bg-primary-lt' : '' }}">
+                                    <a class="text-reset" href="{{ base_url }}?{{ filters|merge({'area': 0, 'type': type_filter, 'status': '', 'page': 1})|url_encode }}">{{ matrix.type_totals[type.id] }}</a>
+                                </td>
+                            {% endfor %}
+                            <td>
+                                <a class="text-reset" href="{{ base_url }}?{{ filters|merge({'area': 0, 'type': 0, 'status': '', 'page': 1})|url_encode }}">{{ matrix.total }}</a>
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    {% endif %}
+
     {# Filters #}
     <form method="get" action="{{ base_url }}" class="card mb-3">
         <div class="card-body">
             <div class="row g-2 align-items-end">
-                <div class="col-12 col-md-4 col-xl-3">
+                <div class="col-12 col-md-4 col-xl-2">
                     <label class="form-label" for="renewalplan_q">{{ __('Search') }}</label>
                     <div class="input-icon">
                         <span class="input-icon-addon"><i class="ti ti-search"></i></span>
@@ -84,16 +174,28 @@
                     </div>
                 </div>
                 <div class="col-6 col-md-4 col-xl-2">
+                    <label class="form-label" for="renewalplan_area">{{ area_label }}</label>
+                    <select class="form-select" id="renewalplan_area" name="area">
+                        <option value="0">{{ __('All', 'renewalplan') }}</option>
+                        {% for area in areas %}
+                            <option value="{{ area.id }}" {{ filters.area == area.id ? 'selected' : '' }}>
+                                {{ area.name }} ({{ _n('%d year', '%d years', area.years, 'renewalplan')|format(area.years) }})
+                            </option>
+                        {% endfor %}
+                        <option value="{{ area_none }}" {{ filters.area == area_none ? 'selected' : '' }}>
+                            {{ __('Without area', 'renewalplan') }}
+                        </option>
+                    </select>
+                </div>
+                <div class="col-6 col-md-4 col-xl-1">
                     <label class="form-label" for="renewalplan_type">{{ type_label }}</label>
                     <select class="form-select" id="renewalplan_type" name="type">
                         <option value="0">{{ __('All', 'renewalplan') }}</option>
                         {% for type in types %}
-                            <option value="{{ type.id }}" {{ filters.type == type.id ? 'selected' : '' }}>
-                                {{ type.name }} ({{ _n('%d year', '%d years', type.years, 'renewalplan')|format(type.years) }})
-                            </option>
+                            <option value="{{ type.id }}" {{ filters.type == type.id ? 'selected' : '' }}>{{ type.name }}</option>
                         {% endfor %}
                         <option value="{{ type_none }}" {{ filters.type == type_none ? 'selected' : '' }}>
-                            {{ __('Without renewal period', 'renewalplan') }}
+                            {{ __('Without type', 'renewalplan') }}
                         </option>
                     </select>
                 </div>
@@ -157,6 +259,7 @@
                         <tr>
                             <th>{{ __('Status', 'renewalplan') }}</th>
                             <th>{{ _self.sort_link(__('Name'), 'name', filters, base_url) }}</th>
+                            <th>{{ _self.sort_link(area_label, 'area', filters, base_url) }}</th>
                             <th>{{ _self.sort_link(type_label, 'type', filters, base_url) }}</th>
                             <th>{{ _self.sort_link('Location'|itemtype_name(1), 'location', filters, base_url) }}</th>
                             <th>{{ __('User') }}</th>
@@ -182,17 +285,20 @@
                                 </td>
                                 <td>
                                     <a href="{{ row.url }}" class="fw-bold">{{ row.name ?: ('(' ~ row.id ~ ')') }}</a>
-                                </td>
-                                <td>
-                                    {% if row.type %}
-                                        {{ row.type }}
-                                        {% if row.renewal_years %}
-                                            <span class="text-muted small">({{ _n('%d year', '%d years', row.renewal_years, 'renewalplan')|format(row.renewal_years) }})</span>
-                                        {% endif %}
-                                    {% else %}
-                                        <span class="text-muted">—</span>
+                                    {% if row.state %}
+                                        <div class="small text-muted">{{ row.state }}</div>
                                     {% endif %}
                                 </td>
+                                <td class="{{ row.area_id ? '' : 'text-muted' }}">
+                                    {{ row.area }}
+                                    {% if row.renewal_years %}
+                                        <span class="text-muted small text-nowrap"
+                                              title="{{ row.years_source == 'exception' ? __('Exception for this area and type', 'renewalplan') : __('Period of the area', 'renewalplan') }}">
+                                            ({{ _n('%d year', '%d years', row.renewal_years, 'renewalplan')|format(row.renewal_years) }}{{ row.years_source == 'exception' ? ' *' : '' }})
+                                        </span>
+                                    {% endif %}
+                                </td>
+                                <td class="{{ row.type_id ? '' : 'text-muted' }}">{{ row.type }}</td>
                                 <td>{{ row.location }}</td>
                                 <td>{{ row.user }}</td>
                                 <td>{{ row.serial }}</td>
@@ -228,4 +334,11 @@
         {% endif %}
     </div>
 
+{% if can_mass_assign %}
+        <div class="alert alert-info mt-3">
+            <i class="ti ti-bulb me-1"></i>
+            {{ __('To assign the area of use to many computers at once, go to the computer list, select them and use Actions > "Assign area of use". The "Area of use" column can be added to that list.', 'renewalplan') }}
+            <a href="{{ computers_url }}" class="alert-link ms-1">{{ __('Go to computers', 'renewalplan') }}</a>
+        </div>
+    {% endif %}
 </div>
