@@ -99,7 +99,7 @@ function plugin_version_renewalplan(): array
     return [
         'name'           => 'Renewal Plan',
         'version'        => PLUGIN_RENEWALPLAN_VERSION,
-        'author'         => '<a href="http://www.teclib.com">Teclib\'</a>',
+        'author'         => 'Javier Nadal',
         'license'        => 'MIT',
         'homepage'       => '',
         'requirements'   => [
