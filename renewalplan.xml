@@ -3,7 +3,7 @@
    <key>renewalplan</key>
    <!-- stable, beta, development, alpha, ... -->
    <state>stable</state>
-   <logo>https://raw.githubusercontent.com/pluginsGLPI/renewalplan/main/renewalplan.png</logo>
+   <logo>https://raw.githubusercontent.com/jnadalcdi/renewalplan/main/renewalplan.png</logo>
    <description>
       <short>
          <!-- Add as many lang tag you want -->
@@ -16,10 +16,10 @@
          <es>Calcula la fecha de renovación de cada ordenador a partir de su fecha de compra y del periodo configurado para su tipo (oficina, oficina técnica, producción...), y muestra un panel coloreado para planificar las sustituciones.</es>
       </long>
    </description>
-   <homepage>https://github.com/pluginsGLPI/renewalplan</homepage>
-   <download>https://github.com/pluginsGLPI/renewalplan/releases</download>
-   <issues>https://github.com/pluginsGLPI/renewalplan/issues</issues>
-   <readme>https://github.com/pluginsGLPI/renewalplan/blob/main/README.md</readme>
+   <homepage>https://github.com/jnadalcdi/renewalplan</homepage>
+   <download>https://github.com/jnadalcdi/renewalplan/releases</download>
+   <issues>https://github.com/jnadalcdi/renewalplan/issues</issues>
+   <readme>https://github.com/jnadalcdi/renewalplan/blob/main/README.md</readme>
    <authors>
       <!-- Add as many author tag you want -->
       <author>Javier Nadal</author>
@@ -49,7 +49,7 @@
       </fr>
    </tags-->
    <!--screenshots>
-      <screenshot>https://github.com/pluginsGLPI/renewalplan/raw/main/screenshot.png</screenshot>
-      <screenshot>https://github.com/pluginsGLPI/renewalplan/raw/main/screenshot2.png</screenshot>
+      <screenshot>https://github.com/jnadalcdi/renewalplan/raw/main/screenshot.png</screenshot>
+      <screenshot>https://github.com/jnadalcdi/renewalplan/raw/main/screenshot2.png</screenshot>
    </screenshots-->
 </root>
