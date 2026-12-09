@@ -37,7 +37,7 @@ use GlpiPlugin\Renewalplan\Config;
 use GlpiPlugin\Renewalplan\Renewal;
 
 /** @phpstan-ignore theCodingMachineSafe.function (safe to assume this isn't already defined) */
-define('PLUGIN_RENEWALPLAN_VERSION', '0.2.0');
+define('PLUGIN_RENEWALPLAN_VERSION', '0.2.1');
 
 // Minimal GLPI version, inclusive
 /** @phpstan-ignore theCodingMachineSafe.function (safe to assume this isn't already defined) */
