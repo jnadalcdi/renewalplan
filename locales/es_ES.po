@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: renewalplan 0.3.1\n"
+"Project-Id-Version: renewalplan 0.3.2\n"
 "Language: es_ES\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -282,3 +282,6 @@ msgstr "sin área de uso"
 
 msgid "no purchase date"
 msgstr "sin fecha de compra"
+
+msgid "The renewal plan setup could not be saved. No change has been made."
+msgstr "No se ha podido guardar la configuración del plan de renovación. No se ha hecho ningún cambio."

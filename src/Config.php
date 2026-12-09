@@ -279,11 +279,26 @@ final class Config extends CommonDBTM
             $clean['warning_months'] = (string) $months;
         }
 
-        if ($area_changes !== null) {
-            Area::applySetupForm($area_changes);
-        }
-        if (is_array($exceptions)) {
-            AreaTypePeriod::saveAll($exceptions);
+        // Apply area and exception changes in one transaction: if any write
+        // fails, nothing is saved (neither the plugin settings returned below).
+        if ($area_changes !== null || is_array($exceptions)) {
+            /** @var \DBmysql $DB */
+            global $DB;
+
+            $DB->beginTransaction();
+            $ok = ($area_changes === null || Area::applySetupForm($area_changes))
+                && (!is_array($exceptions) || AreaTypePeriod::saveAll($exceptions));
+            if (!$ok) {
+                $DB->rollBack();
+                Session::addMessageAfterRedirect(
+                    __s('The renewal plan setup could not be saved. No change has been made.', 'renewalplan'),
+                    false,
+                    ERROR,
+                );
+
+                return [];
+            }
+            $DB->commit();
         }
 
         return $clean;

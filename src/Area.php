@@ -156,7 +156,11 @@ final class Area extends CommonDropdown
             return __('Invalid form.', 'renewalplan');
         }
 
-        $final_names = [];
+        // Final name of each remaining area; only names changed in this form
+        // (renamed or new) are checked for duplicates, so areas created with
+        // the same name elsewhere (Setup > Dropdowns) never block a save.
+        $final_names   = [];
+        $changed_names = [];
         foreach ($areas as $id => $area) {
             if (in_array($id, $changes['delete'], true)) {
                 continue;
@@ -170,6 +174,7 @@ final class Area extends CommonDropdown
                 }
                 if ($name !== $area['name']) {
                     $changes['rename'][$id] = $name;
+                    $changed_names[]        = mb_strtolower($name);
                 }
             }
             $final_names[] = mb_strtolower($name);
@@ -194,12 +199,16 @@ final class Area extends CommonDropdown
             if (!is_int($new_years)) {
                 return self::yearsError();
             }
-            $changes['new'] = ['name' => $new_name, 'years' => $new_years];
-            $final_names[]  = mb_strtolower($new_name);
+            $changes['new']  = ['name' => $new_name, 'years' => $new_years];
+            $final_names[]   = mb_strtolower($new_name);
+            $changed_names[] = mb_strtolower($new_name);
         }
 
-        if (count($final_names) !== count(array_unique($final_names))) {
-            return __('Two areas of use cannot have the same name.', 'renewalplan');
+        $occurrences = array_count_values($final_names);
+        foreach ($changed_names as $name) {
+            if ($occurrences[$name] > 1) {
+                return __('Two areas of use cannot have the same name.', 'renewalplan');
+            }
         }
 
         return $changes;
@@ -219,12 +228,16 @@ final class Area extends CommonDropdown
      * its computers become "without area" and its exceptions are removed.
      *
      * @param array{rename: array<int, string>, years: array<int, int>, delete: array<int, int>, new: ?array{name: string, years: int}} $changes
+     *
+     * @return bool false if any write failed (the caller rolls back)
      */
-    public static function applySetupForm(array $changes): void
+    public static function applySetupForm(array $changes): bool
     {
         $area = new self();
         foreach ($changes['delete'] as $id) {
-            $area->delete(['id' => $id], true);
+            if (!$area->delete(['id' => $id], true)) {
+                return false;
+            }
         }
         foreach (array_keys($changes['rename'] + $changes['years']) as $id) {
             $update = ['id' => $id];
@@ -234,11 +247,15 @@ final class Area extends CommonDropdown
             if (isset($changes['years'][$id])) {
                 $update['renewal_years'] = $changes['years'][$id];
             }
-            $area->update($update);
+            if (!$area->update($update)) {
+                return false;
+            }
         }
         if ($changes['new'] !== null) {
-            $area->add(['name' => $changes['new']['name'], 'renewal_years' => $changes['new']['years']]);
+            return $area->add(['name' => $changes['new']['name'], 'renewal_years' => $changes['new']['years']]) !== false;
         }
+
+        return true;
     }
 
     /**

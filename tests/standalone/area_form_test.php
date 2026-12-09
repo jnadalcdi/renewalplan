@@ -40,5 +40,22 @@ foreach ($cases as $name => [$input, $expected]) {
     $f += !$ok;
     printf("%-4s %-19s %s\n", $ok ? 'OK' : 'FAIL', $name, is_string($r) ? "error: $r" : json_encode($r, JSON_UNESCAPED_UNICODE));
 }
+// Areas that already share a name (created in Setup > Dropdowns) must not
+// block saving other settings, only a rename/new name that collides does.
+$GLOBALS['AREAS'][] = ['id' => 4, 'name' => 'oficina', 'renewal_years' => 6];
+$dup = ['area_names' => [1 => 'Oficina', 2 => 'Oficina técnica', 3 => 'Producción', 4 => 'oficina'], 'area_years' => [1 => '6', 2 => '8', 3 => '10', 4 => '6']];
+foreach (
+    [
+        'old duplicates kept'  => [$dup, false],
+        'rename onto dup'      => [array_replace_recursive($dup, ['area_names' => [3 => 'Oficina']]), true],
+        'fix dup by renaming'  => [array_replace_recursive($dup, ['area_names' => [4 => 'Oficina 2']]), false],
+    ] as $name => [$input, $expect_error]
+) {
+    $r  = Area::validateSetupForm($input);
+    $ok = is_string($r) === $expect_error;
+    $f += !$ok;
+    printf("%-4s %-19s %s\n", $ok ? 'OK' : 'FAIL', $name, is_string($r) ? "error: $r" : json_encode($r, JSON_UNESCAPED_UNICODE));
+}
+
 echo $f ? "FAILURES $f\n" : "ALL PASS\n";
 exit($f ? 1 : 0);

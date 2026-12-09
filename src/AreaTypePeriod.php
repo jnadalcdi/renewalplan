@@ -148,8 +148,10 @@ final class AreaTypePeriod extends CommonDBTM
      * Save validated exceptions (output of validate()).
      *
      * @param array<int, array<int, int|null>> $exceptions
+     *
+     * @return bool false if any write failed (the caller rolls back)
      */
-    public static function saveAll(array $exceptions): void
+    public static function saveAll(array $exceptions): bool
     {
         $fk      = Area::getForeignKeyField();
         $current = self::getAll();
@@ -161,15 +163,23 @@ final class AreaTypePeriod extends CommonDBTM
                 $exists = isset($current[$areas_id][$types_id]);
                 if ($years === null) {
                     if ($exists) {
-                        $item->deleteByCriteria($crit, true);
+                        if (!$item->deleteByCriteria($crit, true)) {
+                            return false;
+                        }
                     }
                 } elseif (!$exists) {
-                    $item->add($crit + ['renewal_years' => $years]);
+                    if ($item->add($crit + ['renewal_years' => $years]) === false) {
+                        return false;
+                    }
                 } elseif ($current[$areas_id][$types_id] !== $years && $item->getFromDBByCrit($crit)) {
-                    $item->update(['id' => $item->getID(), 'renewal_years' => $years]);
+                    if (!$item->update(['id' => $item->getID(), 'renewal_years' => $years])) {
+                        return false;
+                    }
                 }
             }
         }
+
+        return true;
     }
 
     /**

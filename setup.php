@@ -37,7 +37,7 @@ use GlpiPlugin\Renewalplan\Config;
 use GlpiPlugin\Renewalplan\Renewal;
 
 /** @phpstan-ignore theCodingMachineSafe.function (safe to assume this isn't already defined) */
-define('PLUGIN_RENEWALPLAN_VERSION', '0.3.1');
+define('PLUGIN_RENEWALPLAN_VERSION', '0.3.2');
 
 // Minimal GLPI version, inclusive
 /** @phpstan-ignore theCodingMachineSafe.function (safe to assume this isn't already defined) */
@@ -104,6 +104,8 @@ function plugin_version_renewalplan(): array
         'version'        => PLUGIN_RENEWALPLAN_VERSION,
         'author'         => 'Javier Nadal',
         'license'        => 'MIT',
+        // No inline scripts without nonce: keeps GLPI's Content Security Policy enabled
+        'csp_compliant'  => true,
         'homepage'       => '',
         'requirements'   => [
             'glpi' => [
