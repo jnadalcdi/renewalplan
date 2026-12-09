@@ -35,12 +35,14 @@ namespace GlpiPlugin\Renewalplan;
 
 use CommonDBTM;
 use CommonGLPI;
+use ComputerType;
 use Config as GlpiConfig;
 use Glpi\Application\View\TemplateRenderer;
 use Session;
 
 /**
- * Plugin configuration, stored in glpi_configs under the "plugin:renewalplan" context.
+ * Plugin configuration: warning period stored in glpi_configs (context
+ * "plugin:renewalplan") and renewal years per computer type (TypePeriod).
  *
  * The form posts to the core Config form, which checks the "config" UPDATE right
  * and the CSRF token, then calls configUpdate() to filter the input.
@@ -118,9 +120,24 @@ final class Config extends CommonDBTM
             return false;
         }
 
+        $periods = TypePeriod::getAll();
+        $types   = [];
+        foreach ((new ComputerType())->find([], ['name']) as $type) {
+            $types[] = [
+                'id'    => (int) $type['id'],
+                'name'  => (string) $type['name'],
+                'years' => $periods[(int) $type['id']] ?? null,
+            ];
+        }
+
         TemplateRenderer::getInstance()->display('@renewalplan/config.html.twig', [
             'action'         => GlpiConfig::getFormURL(),
             'config'         => self::getValues(),
+            'types'          => $types,
+            'types_url'      => ComputerType::getSearchURL(),
+            'can_add_type'   => ComputerType::canCreate(),
+            'years_min'      => TypePeriod::YEARS_MIN,
+            'years_max'      => TypePeriod::YEARS_MAX,
             'config_context' => self::CONTEXT,
             'config_class'   => self::class,
             'months_min'     => self::WARNING_MONTHS_MIN,
@@ -144,6 +161,26 @@ final class Config extends CommonDBTM
     {
         $clean = [];
 
+        // Renewal years per computer type: validated first, saved only if
+        // the whole form is valid. Stored in the plugin table, not in glpi_configs.
+        $periods = null;
+        if (array_key_exists('type_years', $input)) {
+            $periods = TypePeriod::validate($input['type_years']);
+            if ($periods === false) {
+                Session::addMessageAfterRedirect(
+                    htmlescape(sprintf(
+                        __('The renewal period must be between %1$d and %2$d years (leave it empty to exclude the type).', 'renewalplan'),
+                        TypePeriod::YEARS_MIN,
+                        TypePeriod::YEARS_MAX,
+                    )),
+                    false,
+                    ERROR,
+                );
+
+                return [];
+            }
+        }
+
         if (array_key_exists('warning_months', $input)) {
             $months = is_scalar($input['warning_months'])
                 ? filter_var($input['warning_months'], FILTER_VALIDATE_INT, [
@@ -164,6 +201,10 @@ final class Config extends CommonDBTM
                 return [];
             }
             $clean['warning_months'] = (string) $months;
+        }
+
+        if ($periods !== null) {
+            TypePeriod::saveAll($periods);
         }
 
         return $clean;

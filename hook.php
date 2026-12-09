@@ -31,67 +31,17 @@
  * -------------------------------------------------------------------------
  */
 
-use GlpiPlugin\Renewalplan\Category;
-use GlpiPlugin\Renewalplan\ComputerRenewal;
 use GlpiPlugin\Renewalplan\Config;
+use GlpiPlugin\Renewalplan\TypePeriod;
 
 /**
  * Plugin install / upgrade process (idempotent: safe to run again).
  */
 function plugin_renewalplan_install(): bool
 {
-    /** @var \DBmysql $DB */
-    global $DB;
+    TypePeriod::install();
 
-    $charset   = DBConnection::getDefaultCharset();
-    $collation = DBConnection::getDefaultCollation();
-    $sign      = DBConnection::getDefaultPrimaryKeySignOption();
-
-    $categories = Category::getTable();
-    $links      = ComputerRenewal::getTable();
-    $fk         = Category::getForeignKeyField();
-
-    if (!$DB->tableExists($categories)) {
-        $DB->doQuery(
-            "CREATE TABLE `$categories` (
-                `id` int {$sign} NOT NULL AUTO_INCREMENT,
-                `name` varchar(255) DEFAULT NULL,
-                `comment` text,
-                `renewal_years` int NOT NULL DEFAULT '6',
-                `date_mod` timestamp NULL DEFAULT NULL,
-                `date_creation` timestamp NULL DEFAULT NULL,
-                PRIMARY KEY (`id`),
-                KEY `name` (`name`),
-                KEY `date_mod` (`date_mod`),
-                KEY `date_creation` (`date_creation`)
-            ) ENGINE=InnoDB DEFAULT CHARSET={$charset} COLLATE={$collation} ROW_FORMAT=DYNAMIC",
-        );
-
-        // Default categories (editable in Setup > Dropdowns > Renewal categories)
-        $category = new Category();
-        foreach (
-            [
-                [__('Office', 'renewalplan'), 6],
-                [__('Technical office', 'renewalplan'), 8],
-                [__('Production', 'renewalplan'), 10],
-            ] as [$name, $years]
-        ) {
-            $category->add(['name' => $name, 'renewal_years' => $years]);
-        }
-    }
-
-    if (!$DB->tableExists($links)) {
-        $DB->doQuery(
-            "CREATE TABLE `$links` (
-                `id` int {$sign} NOT NULL AUTO_INCREMENT,
-                `computers_id` int {$sign} NOT NULL DEFAULT '0',
-                `$fk` int {$sign} NOT NULL DEFAULT '0',
-                PRIMARY KEY (`id`),
-                UNIQUE KEY `computers_id` (`computers_id`),
-                KEY `$fk` (`$fk`)
-            ) ENGINE=InnoDB DEFAULT CHARSET={$charset} COLLATE={$collation} ROW_FORMAT=DYNAMIC",
-        );
-    }
+    plugin_renewalplan_drop_categories();
 
     // Drop example settings of version 0.0.1
     Config::deleteObsoleteValues();
@@ -102,24 +52,13 @@ function plugin_renewalplan_install(): bool
 
 /**
  * Plugin uninstall process: removes the plugin tables and settings.
+ * Computers and computer types are not modified.
  */
 function plugin_renewalplan_uninstall(): bool
 {
-    /** @var \DBmysql $DB */
-    global $DB;
+    TypePeriod::uninstall();
 
-    foreach ([ComputerRenewal::getTable(), Category::getTable()] as $table) {
-        if ($DB->tableExists($table)) {
-            $DB->dropTable($table);
-        }
-    }
-
-    // Columns added to lists by the plugin
-    (new DisplayPreference())->deleteByCriteria(['OR' => [
-        ['itemtype' => Computer::class, 'num' => 98101],
-        ['itemtype' => Category::class],
-    ]]);
-    (new SavedSearch())->deleteByCriteria(['itemtype' => Category::class], true);
+    plugin_renewalplan_drop_categories();
 
     Config::uninstall();
 
@@ -127,52 +66,52 @@ function plugin_renewalplan_uninstall(): bool
 }
 
 /**
- * Dropdowns managed in Setup > Dropdowns.
- *
- * @return array<class-string, string>
+ * Remove the "renewal category" feature of version 0.1.0, replaced in 0.2.0
+ * by renewal periods per computer type: its tables, list columns and saved searches.
  */
-function plugin_renewalplan_getDropdown(): array
+function plugin_renewalplan_drop_categories(): void
 {
-    return [Category::class => Category::getTypeName(Session::getPluralNumber())];
-}
+    /** @var \DBmysql $DB */
+    global $DB;
 
-/**
- * Massive actions added to core itemtypes.
- *
- * @return array<string, string>
- */
-function plugin_renewalplan_MassiveActions($itemtype): array
-{
-    if ($itemtype === Computer::class && Computer::canUpdate()) {
-        return [
-            ComputerRenewal::class . MassiveAction::CLASS_ACTION_SEPARATOR . ComputerRenewal::MA_ASSIGN
-                => __s('Assign renewal category', 'renewalplan'),
-        ];
+    $old_category_itemtype = 'GlpiPlugin\Renewalplan\Category';
+
+    // Best effort: keep the years of 0.1.0 categories named like a computer type
+    // (e.g. category "Production" -> computer type "Production").
+    if ($DB->tableExists('glpi_plugin_renewalplan_categories') && $DB->tableExists(TypePeriod::getTable())) {
+        $periods = TypePeriod::getAll();
+        $types   = [];
+        foreach ((new ComputerType())->find() as $type) {
+            $types[mb_strtolower(trim((string) $type['name']))] = (int) $type['id'];
+        }
+        $migrated = [];
+        foreach ($DB->request(['FROM' => 'glpi_plugin_renewalplan_categories']) as $category) {
+            $types_id = $types[mb_strtolower(trim((string) $category['name']))] ?? 0;
+            $years    = (int) $category['renewal_years'];
+            if ($types_id > 0 && !isset($periods[$types_id]) && $years >= TypePeriod::YEARS_MIN && $years <= TypePeriod::YEARS_MAX) {
+                $migrated[$types_id] = $years;
+            }
+        }
+        TypePeriod::saveAll($migrated);
     }
 
-    return [];
-}
-
-/**
- * Search options added to core itemtypes.
- *
- * @return array<int, array<string, mixed>>
- */
-function plugin_renewalplan_getAddSearchOptionsNew($itemtype): array
-{
-    if ($itemtype === Computer::class) {
-        return ComputerRenewal::getComputerSearchOptions();
+    foreach (['glpi_plugin_renewalplan_computerrenewals', 'glpi_plugin_renewalplan_categories'] as $table) {
+        $DB->dropTable($table, true);
     }
 
-    return [];
+    (new DisplayPreference())->deleteByCriteria(['OR' => [
+        ['itemtype' => Computer::class, 'num' => 98101],
+        ['itemtype' => $old_category_itemtype],
+    ]]);
+    (new SavedSearch())->deleteByCriteria(['itemtype' => $old_category_itemtype], true);
 }
 
 /**
- * ITEM_PURGE hook for computers.
+ * ITEM_PURGE hook for computer types.
  */
-function plugin_renewalplan_item_purge_computer(CommonDBTM $item): void
+function plugin_renewalplan_item_purge_computertype(CommonDBTM $item): void
 {
-    if ($item instanceof Computer) {
-        ComputerRenewal::cleanForComputer($item);
+    if ($item instanceof ComputerType) {
+        TypePeriod::cleanForType($item);
     }
 }

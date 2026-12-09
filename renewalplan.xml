@@ -7,13 +7,13 @@
    <description>
       <short>
          <!-- Add as many lang tag you want -->
-         <en>Computer renewal plan by category</en>
-         <es>Plan de renovación de equipos por categoría</es>
+         <en>Computer renewal plan by computer type</en>
+         <es>Plan de renovación de ordenadores por tipo</es>
       </short>
       <long>
          <!-- Add as many lang tag you want -->
-         <en>Calculates the renewal date of each computer from its purchase date and the renewal period of its category (office, technical office, production...), and shows a colored dashboard to plan replacements.</en>
-         <es>Calcula la fecha de renovación de cada ordenador a partir de su fecha de compra y del periodo de su categoría (oficina, oficina técnica, producción...), y muestra un panel coloreado para planificar las sustituciones.</es>
+         <en>Calculates the renewal date of each computer from its purchase date and the renewal period configured for its computer type (office, technical office, production...), and shows a colored dashboard to plan replacements.</en>
+         <es>Calcula la fecha de renovación de cada ordenador a partir de su fecha de compra y del periodo configurado para su tipo (oficina, oficina técnica, producción...), y muestra un panel coloreado para planificar las sustituciones.</es>
       </long>
    </description>
    <homepage>https://github.com/pluginsGLPI/renewalplan</homepage>
@@ -27,7 +27,7 @@
    <versions>
       <!-- Add as many version tag you want -->
       <version>
-         <num>0.1.0</num>
+         <num>0.2.0</num>
          <!-- Add as many compatibility tag you want -->
          <compatibility>~11.0.0</compatibility>
       </version>

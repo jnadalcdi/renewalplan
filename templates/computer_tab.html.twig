@@ -6,8 +6,6 @@
  # -------------------------------------------------------------------------
  #}
 
-{% import 'components/form/fields_macros.html.twig' as fields %}
-
 {% set color = info ? status_colors[info.status] : 'secondary' %}
 
 <div class="container-fluid">
@@ -37,8 +35,11 @@
         <div class="col-sm-6 col-lg-3">
             <div class="card card-sm h-100">
                 <div class="card-body">
-                    <div class="text-muted small">{{ __('Renewal period (years)', 'renewalplan') }}</div>
-                    <div class="fs-3">{{ info and info.renewal_years ? info.renewal_years : '—' }}</div>
+                    <div class="text-muted small">{{ type_label }}</div>
+                    <div class="fs-3">{{ info and info.type ? info.type : '—' }}</div>
+                    <div class="text-muted">
+                        {{ info and info.renewal_years ? _n('%d year', '%d years', info.renewal_years, 'renewalplan')|format(info.renewal_years) : __('No renewal period', 'renewalplan') }}
+                    </div>
                 </div>
             </div>
         </div>
@@ -56,35 +57,25 @@
         <div class="alert alert-info">
             <i class="ti ti-info-circle me-1"></i>
             {{ __('The renewal date cannot be calculated: %s.', 'renewalplan')|format(info.missing) }}
+            {% if info.renewal_years is null %}
+                {{ __('Set the computer type in the main tab and its renewal period in the plan setup.', 'renewalplan') }}
+            {% endif %}
             {% if info.buy_date is null %}
                 {{ __('Fill in the purchase date in the "Management" tab (Financial and administrative information).', 'renewalplan') }}
             {% endif %}
         </div>
     {% endif %}
 
-    {# Category assignment #}
-    <form action="{{ action }}" method="post">
-        <div class="card">
-            <div class="card-body">
-                {{ fields.dropdownField(category_type, category_fk, categories_id, category_type|itemtype_name(1), {
-                    'disabled': not can_edit,
-                    'display_emptychoice': true,
-                }) }}
-            </div>
-            {% if can_edit %}
-                <div class="card-footer d-flex gap-2">
-                    {{ fields.hiddenField('computers_id', computers_id) }}
-                    {{ fields.csrfField() }}
-                    <button type="submit" name="update" value="1" class="btn btn-primary">
-                        <i class="ti ti-device-floppy"></i>
-                        <span>{{ _x('button', 'Save') }}</span>
-                    </button>
-                    <a href="{{ panel_url }}" class="btn btn-outline-secondary ms-auto">
-                        <i class="ti ti-calendar-repeat"></i>
-                        <span>{{ __('Open renewal plan', 'renewalplan') }}</span>
-                    </a>
-                </div>
-            {% endif %}
-        </div>
-    </form>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{{ panel_url }}" class="btn btn-outline-secondary">
+            <i class="ti ti-calendar-repeat"></i>
+            <span>{{ __('Open renewal plan', 'renewalplan') }}</span>
+        </a>
+        {% if can_config %}
+            <a href="{{ config_url }}" class="btn btn-outline-secondary">
+                <i class="ti ti-settings"></i>
+                <span>{{ __('Periods per type', 'renewalplan') }}</span>
+            </a>
+        {% endif %}
+    </div>
 </div>

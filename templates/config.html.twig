@@ -13,6 +13,54 @@
         <div class="card-body">
             {{ fields.largeTitle(__('Renewal plan setup', 'renewalplan'), 'ti ti-settings', true) }}
 
+            {{ fields.smallTitle(__('Renewal period per computer type', 'renewalplan'), 'ti ti-device-desktop') }}
+
+            {% if types is empty %}
+                <div class="alert alert-warning">
+                    {{ __('There is no computer type yet.', 'renewalplan') }}
+                    {% if can_add_type %}
+                        <a href="{{ types_url }}" class="alert-link">{{ __('Create computer types', 'renewalplan') }}</a>
+                    {% endif %}
+                </div>
+            {% else %}
+                <p class="text-muted">
+                    {{ __('Renewal date = purchase date + years of the computer type. Leave empty to exclude a type from the plan.', 'renewalplan') }}
+                </p>
+                <div class="table-responsive" style="max-width: 40rem">
+                    <table class="table table-sm table-striped table-vcenter mb-2">
+                        <thead>
+                            <tr>
+                                <th>{{ 'ComputerType'|itemtype_name(1) }}</th>
+                                <th style="width: 12rem">{{ __('Renewal period (years)', 'renewalplan') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for type in types %}
+                                <tr>
+                                    <td><label for="renewalplan_type_{{ type.id }}" class="mb-0">{{ type.name }}</label></td>
+                                    <td>
+                                        <input type="number" class="form-control form-control-sm"
+                                               id="renewalplan_type_{{ type.id }}"
+                                               name="type_years[{{ type.id }}]"
+                                               value="{{ type.years }}"
+                                               min="{{ years_min }}" max="{{ years_max }}" step="1"
+                                               placeholder="{{ __('Not in plan', 'renewalplan') }}">
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% if can_add_type %}
+                    <a href="{{ types_url }}" class="small">
+                        <i class="ti ti-external-link"></i>
+                        {{ __('Manage computer types', 'renewalplan') }}
+                    </a>
+                {% endif %}
+            {% endif %}
+
+            {{ fields.smallTitle(__('Warning', 'renewalplan'), 'ti ti-alert-triangle') }}
+
             {{ fields.numberField('warning_months', config.warning_months, __('Warn before renewal (months)', 'renewalplan'), {
                 'min': months_min,
                 'max': months_max,
@@ -20,10 +68,9 @@
                 'required': true,
             }) }}
 
-            <ul class="text-muted mt-3 mb-0">
-                <li>{{ __('Computers whose renewal date falls within this period are shown in orange.', 'renewalplan') }}</li>
-                <li>{{ __('Renewal periods are set per category in Setup > Dropdowns > Renewal categories.', 'renewalplan') }}</li>
-            </ul>
+            <p class="text-muted mb-0">
+                {{ __('Computers whose renewal date falls within this period are shown in orange.', 'renewalplan') }}
+            </p>
         </div>
 
         <div class="card-footer">

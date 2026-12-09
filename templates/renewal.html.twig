@@ -36,15 +36,10 @@
             <i class="ti ti-file-spreadsheet"></i>
             <span>{{ __('Export to Excel (CSV)', 'renewalplan') }}</span>
         </a>
-        {% if can_categories %}
-            <a class="btn btn-outline-secondary" href="{{ categories_url }}">
-                <i class="ti ti-category"></i>
-                <span>{{ __('Categories and periods', 'renewalplan') }}</span>
-            </a>
-        {% endif %}
         {% if can_config %}
-            <a class="btn btn-outline-secondary" href="{{ config_url }}" title="{{ __('Setup') }}">
+            <a class="btn btn-outline-secondary" href="{{ config_url }}">
                 <i class="ti ti-settings"></i>
+                <span>{{ __('Periods per type', 'renewalplan') }}</span>
             </a>
         {% endif %}
     </div>
@@ -89,16 +84,16 @@
                     </div>
                 </div>
                 <div class="col-6 col-md-4 col-xl-2">
-                    <label class="form-label" for="renewalplan_category">{{ category_label }}</label>
-                    <select class="form-select" id="renewalplan_category" name="category">
+                    <label class="form-label" for="renewalplan_type">{{ type_label }}</label>
+                    <select class="form-select" id="renewalplan_type" name="type">
                         <option value="0">{{ __('All', 'renewalplan') }}</option>
-                        {% for category in categories %}
-                            <option value="{{ category.id }}" {{ filters.category == category.id ? 'selected' : '' }}>
-                                {{ category.name }} ({{ _n('%d year', '%d years', category.years, 'renewalplan')|format(category.years) }})
+                        {% for type in types %}
+                            <option value="{{ type.id }}" {{ filters.type == type.id ? 'selected' : '' }}>
+                                {{ type.name }} ({{ _n('%d year', '%d years', type.years, 'renewalplan')|format(type.years) }})
                             </option>
                         {% endfor %}
-                        <option value="{{ category_none }}" {{ filters.category == category_none ? 'selected' : '' }}>
-                            {{ __('Without category', 'renewalplan') }}
+                        <option value="{{ type_none }}" {{ filters.type == type_none ? 'selected' : '' }}>
+                            {{ __('Without renewal period', 'renewalplan') }}
                         </option>
                     </select>
                 </div>
@@ -162,7 +157,7 @@
                         <tr>
                             <th>{{ __('Status', 'renewalplan') }}</th>
                             <th>{{ _self.sort_link(__('Name'), 'name', filters, base_url) }}</th>
-                            <th>{{ _self.sort_link(category_label, 'category', filters, base_url) }}</th>
+                            <th>{{ _self.sort_link(type_label, 'type', filters, base_url) }}</th>
                             <th>{{ _self.sort_link('Location'|itemtype_name(1), 'location', filters, base_url) }}</th>
                             <th>{{ __('User') }}</th>
                             <th>{{ __('Serial number') }}</th>
@@ -189,9 +184,11 @@
                                     <a href="{{ row.url }}" class="fw-bold">{{ row.name ?: ('(' ~ row.id ~ ')') }}</a>
                                 </td>
                                 <td>
-                                    {% if row.category %}
-                                        {{ row.category }}
-                                        <span class="text-muted small">({{ _n('%d year', '%d years', row.renewal_years, 'renewalplan')|format(row.renewal_years) }})</span>
+                                    {% if row.type %}
+                                        {{ row.type }}
+                                        {% if row.renewal_years %}
+                                            <span class="text-muted small">({{ _n('%d year', '%d years', row.renewal_years, 'renewalplan')|format(row.renewal_years) }})</span>
+                                        {% endif %}
                                     {% else %}
                                         <span class="text-muted">—</span>
                                     {% endif %}
@@ -231,11 +228,4 @@
         {% endif %}
     </div>
 
-    {% if can_mass_assign %}
-        <div class="alert alert-info mt-3">
-            <i class="ti ti-bulb me-1"></i>
-            {{ __('To assign a category to many computers at once, go to the computer list, select them and use Actions > "Assign renewal category". The "Renewal category" column can be added to that list to find computers without category.', 'renewalplan') }}
-            <a href="{{ computers_url }}" class="alert-link ms-1">{{ __('Go to computers', 'renewalplan') }}</a>
-        </div>
-    {% endif %}
 </div>
