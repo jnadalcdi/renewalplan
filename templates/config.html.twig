@@ -156,13 +156,3 @@
     </div>
 </form>
 
-<script nonce="{{ csp_nonce() }}">
-    // Ask before deleting an area that still has computers
-    document.querySelectorAll('[data-renewalplan-confirm]').forEach((checkbox) => {
-        checkbox.addEventListener('change', () => {
-            if (checkbox.checked && !window.confirm(checkbox.dataset.renewalplanConfirm)) {
-                checkbox.checked = false;
-            }
-        });
-    });
-</script>

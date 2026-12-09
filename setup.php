@@ -37,7 +37,7 @@ use GlpiPlugin\Renewalplan\Config;
 use GlpiPlugin\Renewalplan\Renewal;
 
 /** @phpstan-ignore theCodingMachineSafe.function (safe to assume this isn't already defined) */
-define('PLUGIN_RENEWALPLAN_VERSION', '0.3.2');
+define('PLUGIN_RENEWALPLAN_VERSION', '0.3.3');
 
 // Minimal GLPI version, inclusive
 /** @phpstan-ignore theCodingMachineSafe.function (safe to assume this isn't already defined) */
@@ -66,6 +66,11 @@ function plugin_init_renewalplan(): void
 
     // "Assign area of use" on the computer list (see plugin_renewalplan_MassiveActions)
     $PLUGIN_HOOKS['use_massive_action']['renewalplan'] = 1;
+
+    // Confirmation when deleting an area with computers (setup tab).
+    // Static file in public/js instead of an inline script: CSP compliant
+    // without the csp_nonce() Twig function, missing in early GLPI 11.0.x.
+    $PLUGIN_HOOKS[Hooks::ADD_JAVASCRIPT]['renewalplan'] = ['js/renewalplan.js'];
 
     // Clean plugin data when a computer or a computer type is purged
     $PLUGIN_HOOKS[Hooks::ITEM_PURGE]['renewalplan'] = [
