@@ -1,0 +1,77 @@
+{#
+ # -------------------------------------------------------------------------
+ # Renewal Plan plugin for GLPI
+ # -------------------------------------------------------------------------
+ # MIT License - see LICENSE file.
+ # -------------------------------------------------------------------------
+ #
+ # One row of the renewal plan list. Also rendered alone by ajax/update.php
+ # after an inline edit, so it only uses the variables of Renewal::getRowContext().
+ #}
+
+{% set color = status_colors[row.status] %}
+<tr class="table-{{ color }}" data-renewalplan-id="{{ row.id }}">
+    <td class="text-nowrap">
+        <span class="badge bg-{{ color }} text-{{ color }}-fg">
+            <i class="{{ status_icons[row.status] }}"></i>
+            {{ status_labels[row.status] }}
+        </span>
+        {% if row.missing %}
+            <div class="small text-muted">{{ row.missing }}</div>
+        {% endif %}
+    </td>
+    <td>
+        <a href="{{ row.url }}" class="fw-bold">{{ row.name ?: ('(' ~ row.id ~ ')') }}</a>
+        {% if row.state %}
+            <div class="small text-muted">{{ row.state }}</div>
+        {% endif %}
+    </td>
+    <td class="{{ row.area_id ? '' : 'text-muted' }}">
+        {% if row.can_edit %}
+            <select class="form-select form-select-sm" style="min-width: 9rem"
+                    data-renewalplan-field="area" aria-label="{{ area_label }} – {{ row.name }}">
+                <option value="0" {{ row.area_id == 0 ? 'selected' }}>{{ __('Without area', 'renewalplan') }}</option>
+                {% for area in areas %}
+                    <option value="{{ area.id }}" {{ row.area_id == area.id ? 'selected' }}>{{ area.name }}</option>
+                {% endfor %}
+            </select>
+        {% else %}
+            {{ row.area }}
+        {% endif %}
+        {% if row.renewal_years %}
+            <span class="text-muted small text-nowrap"
+                  title="{{ row.years_source == 'exception' ? __('Exception for this area and type', 'renewalplan') : __('Period of the area', 'renewalplan') }}">
+                ({{ _n('%d year', '%d years', row.renewal_years, 'renewalplan')|format(row.renewal_years) }}{{ row.years_source == 'exception' ? ' *' : '' }})
+            </span>
+        {% endif %}
+    </td>
+    <td class="{{ row.type_id ? '' : 'text-muted' }}">
+        {% if row.can_edit %}
+            <select class="form-select form-select-sm" style="min-width: 8rem"
+                    data-renewalplan-field="type" aria-label="{{ type_label }} – {{ row.name }}">
+                <option value="0" {{ row.type_id == 0 ? 'selected' }}>{{ __('Without type', 'renewalplan') }}</option>
+                {% for type in types %}
+                    <option value="{{ type.id }}" {{ row.type_id == type.id ? 'selected' }}>{{ type.name }}</option>
+                {% endfor %}
+            </select>
+        {% else %}
+            {{ row.type }}
+        {% endif %}
+    </td>
+    <td>{{ row.location }}</td>
+    <td>{{ row.user }}</td>
+    <td>{{ row.serial }}</td>
+    <td>{{ row.otherserial }}</td>
+    <td class="text-nowrap">
+        {% if row.can_edit_buy_date %}
+            <input type="date" class="form-control form-control-sm" style="width: 9.5rem"
+                   data-renewalplan-field="buy_date" value="{{ row.buy_date ?? '' }}"
+                   min="1900-01-01" max="2999-12-31"
+                   aria-label="{{ __('Date of purchase') }} – {{ row.name }}">
+        {% else %}
+            {{ row.buy_date_display ?: '—' }}
+        {% endif %}
+    </td>
+    <td class="text-nowrap fw-bold">{{ row.expiry_display ?: '—' }}</td>
+    <td class="text-nowrap">{{ row.remaining }}</td>
+</tr>

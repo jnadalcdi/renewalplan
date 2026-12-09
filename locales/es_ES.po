@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: renewalplan 0.3.2\n"
+"Project-Id-Version: renewalplan 0.4.0\n"
 "Language: es_ES\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -285,3 +285,21 @@ msgstr "sin fecha de compra"
 
 msgid "The renewal plan setup could not be saved. No change has been made."
 msgstr "No se ha podido guardar la configuración del plan de renovación. No se ha hecho ningún cambio."
+
+msgid "You are not allowed to edit this computer."
+msgstr "No tienes permiso para modificar este ordenador."
+
+msgid "Invalid value."
+msgstr "Valor no válido."
+
+msgid "The change could not be saved."
+msgstr "No se ha podido guardar el cambio."
+
+msgid "Area of use, type and purchase date can be changed directly in the list; each change is saved at once."
+msgstr "El área de uso, el tipo y la fecha de compra se pueden cambiar directamente en la lista; cada cambio se guarda al momento."
+
+msgid "Counters and summary are updated when the page is reloaded."
+msgstr "Los contadores y el resumen se actualizan al recargar la página."
+
+msgid "Reload"
+msgstr "Recargar"

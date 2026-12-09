@@ -6,13 +6,6 @@
  # -------------------------------------------------------------------------
  #}
 
-{% set status_icons = {
-    'expired': 'ti ti-alert-octagon',
-    'soon': 'ti ti-alert-triangle',
-    'ok': 'ti ti-circle-check',
-    'nodata': 'ti ti-help-circle',
-} %}
-
 {% macro sort_link(label, key, filters, base_url) %}
     {% set active = filters.sort == key %}
     {% set next_order = active and filters.order == 'asc' ? 'desc' : 'asc' %}
@@ -247,6 +240,17 @@
             {% endfor %}
         </div>
 
+        {% if can_edit_any and rows is not empty %}
+            <div class="card-body py-2 small text-muted border-bottom">
+                <i class="ti ti-pencil me-1"></i>
+                {{ __('Area of use, type and purchase date can be changed directly in the list; each change is saved at once.', 'renewalplan') }}
+                <span class="d-none" data-renewalplan-stale>
+                    {{ __('Counters and summary are updated when the page is reloaded.', 'renewalplan') }}
+                    <a href="#" data-renewalplan-reload>{{ __('Reload', 'renewalplan') }}</a>
+                </span>
+            </div>
+        {% endif %}
+
         {% if rows is empty %}
             <div class="card-body text-center text-muted py-5">
                 <i class="ti ti-mood-empty fs-1 d-block mb-2"></i>
@@ -254,7 +258,9 @@
             </div>
         {% else %}
             <div class="table-responsive">
-                <table class="table table-hover table-vcenter card-table mb-0">
+                <table class="table table-hover table-vcenter card-table mb-0"
+                       data-renewalplan-update-url="{{ update_url }}"
+                       data-renewalplan-error="{{ __('The change could not be saved.', 'renewalplan') }}">
                     <thead>
                         <tr>
                             <th>{{ __('Status', 'renewalplan') }}</th>
@@ -272,41 +278,7 @@
                     </thead>
                     <tbody>
                         {% for row in rows %}
-                            {% set color = status_colors[row.status] %}
-                            <tr class="table-{{ color }}">
-                                <td class="text-nowrap">
-                                    <span class="badge bg-{{ color }} text-{{ color }}-fg">
-                                        <i class="{{ status_icons[row.status] }}"></i>
-                                        {{ status_labels[row.status] }}
-                                    </span>
-                                    {% if row.missing %}
-                                        <div class="small text-muted">{{ row.missing }}</div>
-                                    {% endif %}
-                                </td>
-                                <td>
-                                    <a href="{{ row.url }}" class="fw-bold">{{ row.name ?: ('(' ~ row.id ~ ')') }}</a>
-                                    {% if row.state %}
-                                        <div class="small text-muted">{{ row.state }}</div>
-                                    {% endif %}
-                                </td>
-                                <td class="{{ row.area_id ? '' : 'text-muted' }}">
-                                    {{ row.area }}
-                                    {% if row.renewal_years %}
-                                        <span class="text-muted small text-nowrap"
-                                              title="{{ row.years_source == 'exception' ? __('Exception for this area and type', 'renewalplan') : __('Period of the area', 'renewalplan') }}">
-                                            ({{ _n('%d year', '%d years', row.renewal_years, 'renewalplan')|format(row.renewal_years) }}{{ row.years_source == 'exception' ? ' *' : '' }})
-                                        </span>
-                                    {% endif %}
-                                </td>
-                                <td class="{{ row.type_id ? '' : 'text-muted' }}">{{ row.type }}</td>
-                                <td>{{ row.location }}</td>
-                                <td>{{ row.user }}</td>
-                                <td>{{ row.serial }}</td>
-                                <td>{{ row.otherserial }}</td>
-                                <td class="text-nowrap">{{ row.buy_date_display ?: '—' }}</td>
-                                <td class="text-nowrap fw-bold">{{ row.expiry_display ?: '—' }}</td>
-                                <td class="text-nowrap">{{ row.remaining }}</td>
-                            </tr>
+                            {{ include('@renewalplan/renewal_row.html.twig') }}
                         {% endfor %}
                     </tbody>
                 </table>

@@ -40,6 +40,7 @@ use DateTimeImmutable;
 use DbUtils;
 use Glpi\Application\View\TemplateRenderer;
 use Html;
+use Infocom;
 use Location;
 use RuntimeException;
 use Session;
@@ -117,6 +118,21 @@ final class Renewal extends CommonGLPI
             self::STATUS_SOON    => 'warning',
             self::STATUS_OK      => 'success',
             self::STATUS_NODATA  => 'secondary',
+        ];
+    }
+
+    /**
+     * Tabler icon of each status.
+     *
+     * @return array<string, string>
+     */
+    public static function getStatusIcons(): array
+    {
+        return [
+            self::STATUS_EXPIRED => 'ti ti-alert-octagon',
+            self::STATUS_SOON    => 'ti ti-alert-triangle',
+            self::STATUS_OK      => 'ti ti-circle-check',
+            self::STATUS_NODATA  => 'ti ti-help-circle',
         ];
     }
 
@@ -425,6 +441,8 @@ final class Renewal extends CommonGLPI
                 'glpi_computers.otherserial',
                 'glpi_computers.users_id',
                 'glpi_computers.states_id',
+                'glpi_computers.entities_id',
+                'glpi_infocoms.id AS infocoms_id',
                 'glpi_states.completename AS state',
                 'glpi_locations.completename AS location',
                 'glpi_users.name AS user_login',
@@ -488,6 +506,8 @@ final class Renewal extends CommonGLPI
                 'location'      => (string) ($data['location'] ?? ''),
                 'state'         => (string) ($data['state'] ?? ''),
                 'excluded'      => in_array((int) $data['states_id'], $excluded_states, true),
+                'entities_id'   => (int) $data['entities_id'],
+                'has_infocom'   => !empty($data['infocoms_id']),
                 'user'          => $user,
                 'area_id'       => $area_id,
                 'area'          => $area_id > 0 ? (string) $data['area'] : $no_area,
@@ -557,29 +577,16 @@ final class Renewal extends CommonGLPI
     {
         $data = self::getDashboardData($filters);
 
-        $types = [];
-        foreach ((new ComputerType())->find([], ['name']) as $type) {
-            $types[] = ['id' => (int) $type['id'], 'name' => (string) $type['name']];
-        }
+        $rows = array_map(self::prepareRowForDisplay(...), $data['rows']);
 
-        foreach ($data['rows'] as &$row) {
-            $row['buy_date_display'] = $row['buy_date'] !== null ? Html::convDate($row['buy_date']) : '';
-            $row['expiry_display']   = $row['expiry'] !== null ? Html::convDate($row['expiry']) : '';
-        }
-        unset($row);
-
-        TemplateRenderer::getInstance()->display('@renewalplan/renewal.html.twig', [
+        TemplateRenderer::getInstance()->display('@renewalplan/renewal.html.twig', self::getRowContext() + [
             'filters'          => $filters,
-            'rows'             => $data['rows'],
+            'rows'             => $rows,
             'total'            => $data['total'],
             'counters'         => $data['counters'],
             'years'            => $data['years'],
             'matrix'           => $data['matrix'],
-            'areas'            => array_values(Area::getList()),
-            'area_label'       => Area::getTypeName(1),
             'area_none'        => self::AREA_NONE,
-            'types'            => $types,
-            'type_label'       => ComputerType::getTypeName(1),
             'type_none'        => self::TYPE_NONE,
             'location_select'  => Location::dropdown([
                 'name'    => 'locations_id',
@@ -588,8 +595,6 @@ final class Renewal extends CommonGLPI
                 'display' => false,
                 'width'   => '100%',
             ]),
-            'status_labels'    => self::getStatusLabels(),
-            'status_colors'    => self::getStatusColors(),
             'warning_months'   => (int) Config::getValues()['warning_months'],
             'page'             => $data['page'],
             'pages'            => $data['pages'],
@@ -599,7 +604,184 @@ final class Renewal extends CommonGLPI
             'excluded_states'  => self::getStateNames(Config::getExcludedStates()),
             'can_mass_assign'  => Computer::canUpdate(),
             'computers_url'    => Computer::getSearchURL(),
+            'update_url'       => self::getUpdateURL(),
+            'can_edit_any'     => Computer::canUpdate(),
         ]);
+    }
+
+    /**
+     * Template variables shared by the dashboard and a single row
+     * (renewal_row.html.twig, also rendered after an inline edit).
+     *
+     * @return array<string, mixed>
+     */
+    private static function getRowContext(): array
+    {
+        $types = [];
+        foreach ((new ComputerType())->find([], ['name']) as $type) {
+            $types[] = ['id' => (int) $type['id'], 'name' => (string) $type['name']];
+        }
+
+        return [
+            'areas'         => array_values(Area::getList()),
+            'area_label'    => Area::getTypeName(1),
+            'types'         => $types,
+            'type_label'    => ComputerType::getTypeName(1),
+            'status_labels' => self::getStatusLabels(),
+            'status_colors' => self::getStatusColors(),
+            'status_icons'  => self::getStatusIcons(),
+        ];
+    }
+
+    /**
+     * Display dates and inline-edit permissions of a row.
+     *
+     * Only a hint for the template: every edit is checked again on the
+     * computer itself by updateField().
+     *
+     * @param array<string, mixed> $row
+     *
+     * @return array<string, mixed>
+     */
+    private static function prepareRowForDisplay(array $row): array
+    {
+        $row['buy_date_display'] = $row['buy_date'] !== null ? Html::convDate($row['buy_date']) : '';
+        $row['expiry_display']   = $row['expiry'] !== null ? Html::convDate($row['expiry']) : '';
+
+        $row['can_edit'] = Computer::canUpdate() && Session::haveAccessToEntity($row['entities_id']);
+        $row['can_edit_buy_date'] = $row['can_edit']
+            && ($row['has_infocom'] ? Infocom::canUpdate() : Infocom::canCreate());
+
+        return $row;
+    }
+
+    /**
+     * URL of the inline edit endpoint (ajax/update.php).
+     */
+    public static function getUpdateURL(): string
+    {
+        /** @var array<string, mixed> $CFG_GLPI */
+        global $CFG_GLPI;
+
+        return $CFG_GLPI['root_doc'] . '/plugins/renewalplan/ajax/update.php';
+    }
+
+    /**
+     * HTML of one dashboard row, after an inline edit.
+     * Null if the computer is no longer in the plan (other entity, excluded state...).
+     */
+    public static function renderRow(int $computers_id): ?string
+    {
+        $rows = self::fetchRows(['glpi_computers.id' => $computers_id], true);
+        if ($rows === []) {
+            return null;
+        }
+
+        return TemplateRenderer::getInstance()->render(
+            '@renewalplan/renewal_row.html.twig',
+            self::getRowContext() + ['row' => self::prepareRowForDisplay($rows[0])],
+        );
+    }
+
+    /**
+     * Inline edit of the dashboard: change the area of use, the computer type
+     * or the purchase date of a computer.
+     *
+     * @return string|null error message, null on success
+     */
+    public static function updateField(int $computers_id, string $field, mixed $value): ?string
+    {
+        $denied  = __('You are not allowed to edit this computer.', 'renewalplan');
+        $invalid = __('Invalid value.', 'renewalplan');
+        $failed  = __('The change could not be saved.', 'renewalplan');
+
+        $computer = new Computer();
+        if ($computers_id <= 0 || !$computer->can($computers_id, UPDATE)) {
+            return $denied;
+        }
+        if (!is_scalar($value)) {
+            return $invalid;
+        }
+        $value = trim((string) $value);
+
+        switch ($field) {
+            case 'area':
+                $areas_id = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+                if ($areas_id === false || ($areas_id > 0 && !array_key_exists($areas_id, Area::getList()))) {
+                    return $invalid;
+                }
+
+                return ComputerArea::setAreaForComputer($computers_id, $areas_id) ? null : $failed;
+
+            case 'type':
+                $types_id = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+                if ($types_id === false || ($types_id > 0 && !(new ComputerType())->getFromDB($types_id))) {
+                    return $invalid;
+                }
+                if ((int) $computer->fields['computertypes_id'] === $types_id) {
+                    return null;
+                }
+
+                return $computer->update([
+                    'id'               => $computers_id,
+                    'computertypes_id' => $types_id,
+                    '_no_message'      => true,
+                ]) ? null : $failed;
+
+            case 'buy_date':
+                return self::updateBuyDate($computers_id, $value, $denied, $invalid, $failed);
+        }
+
+        return $invalid;
+    }
+
+    /**
+     * Purchase date, stored in the financial information (infocom) of the computer.
+     * Empty value clears the date.
+     */
+    private static function updateBuyDate(int $computers_id, string $value, string $denied, string $invalid, string $failed): ?string
+    {
+        $date = null;
+        if ($value !== '') {
+            $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+            if ($parsed === false || $parsed->format('Y-m-d') !== $value || (int) $parsed->format('Y') < 1900) {
+                return $invalid;
+            }
+            $date = $value;
+        }
+
+        $infocom = new Infocom();
+        if ($infocom->getFromDBforDevice(Computer::class, $computers_id)) {
+            if (!$infocom->can($infocom->getID(), UPDATE)) {
+                return $denied;
+            }
+            $current = !empty($infocom->fields['buy_date']) ? substr((string) $infocom->fields['buy_date'], 0, 10) : null;
+            if ($current === $date) {
+                return null;
+            }
+
+            return $infocom->update([
+                'id'          => $infocom->getID(),
+                'buy_date'    => $date ?? 'NULL',
+                '_no_message' => true,
+            ]) ? null : $failed;
+        }
+
+        if ($date === null) {
+            return null; // no financial information and no date: nothing to clear
+        }
+
+        $input = [
+            'itemtype'    => Computer::class,
+            'items_id'    => $computers_id,
+            'buy_date'    => $date,
+            '_no_message' => true,
+        ];
+        if (!$infocom->can(-1, CREATE, $input)) {
+            return $denied;
+        }
+
+        return $infocom->add($input) !== false ? null : $failed;
     }
 
     /**
