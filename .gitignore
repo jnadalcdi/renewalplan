@@ -6,3 +6,6 @@ vendor/
 var
 /.vscode/
 /.idea/
+
+# Claude Code local settings (personal, may contain secrets)
+.claude/settings.local.json

@@ -77,7 +77,7 @@ info "Propietario para los ficheros: $WEB_OWNER"
 
 # --- Copia ------------------------------------------------------------------
 # Ficheros de desarrollo que no hacen falta en el servidor
-EXCLUDES=(.git .github tests tools vendor node_modules .gitignore
+EXCLUDES=(.git .github .claude tests tools vendor node_modules .gitignore
     .php-cs-fixer.php .twig_cs.dist.php .glpi-coverage.json
     phpstan.neon phpunit.xml psalm.xml rector.php Makefile '*.po' deploy.sh)
 
