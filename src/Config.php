@@ -2,7 +2,7 @@
 
 /**
  * -------------------------------------------------------------------------
- * Myplugin plugin for GLPI
+ * Renewal Plan plugin for GLPI
  * -------------------------------------------------------------------------
  *
  * MIT License
@@ -25,13 +25,13 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  * -------------------------------------------------------------------------
- * @copyright Copyright (C) 2026 by the Myplugin plugin team.
+ * @copyright Copyright (C) 2026 by the Renewal Plan plugin team.
  * @license   MIT https://opensource.org/licenses/mit-license.php
- * @link      https://github.com/pluginsGLPI/myplugin
+ * @link      https://github.com/pluginsGLPI/renewalplan
  * -------------------------------------------------------------------------
  */
 
-namespace GlpiPlugin\Myplugin;
+namespace GlpiPlugin\Renewalplan;
 
 use CommonDBTM;
 use CommonGLPI;
@@ -40,18 +40,17 @@ use Glpi\Application\View\TemplateRenderer;
 use Session;
 
 /**
- * Plugin configuration, stored in glpi_configs under the "plugin:myplugin" context.
+ * Plugin configuration, stored in glpi_configs under the "plugin:renewalplan" context.
  *
  * The form posts to the core Config form, which checks the "config" UPDATE right
  * and the CSRF token, then calls configUpdate() to filter the input.
  */
 final class Config extends CommonDBTM
 {
-    public const CONTEXT = 'plugin:myplugin';
+    public const CONTEXT = 'plugin:renewalplan';
 
-    public const MESSAGE_MAX_LENGTH = 255;
-    public const MAX_ITEMS_MIN = 1;
-    public const MAX_ITEMS_MAX = 1000;
+    public const WARNING_MONTHS_MIN = 1;
+    public const WARNING_MONTHS_MAX = 60;
 
     protected static $notable = true;
 
@@ -65,9 +64,8 @@ final class Config extends CommonDBTM
     public static function getDefaults(): array
     {
         return [
-            'enabled'   => '1',
-            'message'   => '',
-            'max_items' => '50',
+            // A computer is "expiring soon" when its renewal date is within this many months.
+            'warning_months' => '12',
         ];
     }
 
@@ -85,7 +83,15 @@ final class Config extends CommonDBTM
 
     public static function getTypeName($nb = 0): string
     {
-        return __('Myplugin', 'myplugin');
+        return __('Renewal plan', 'renewalplan');
+    }
+
+    /**
+     * URL of the plugin tab in Setup > General.
+     */
+    public static function getConfigPageURL(): string
+    {
+        return GlpiConfig::getFormURL() . '?forcetab=' . urlencode(self::class . '$1');
     }
 
     public function getTabNameForItem(CommonGLPI $item, $withtemplate = 0)
@@ -112,14 +118,13 @@ final class Config extends CommonDBTM
             return false;
         }
 
-        TemplateRenderer::getInstance()->display('@myplugin/config.html.twig', [
+        TemplateRenderer::getInstance()->display('@renewalplan/config.html.twig', [
             'action'         => GlpiConfig::getFormURL(),
             'config'         => self::getValues(),
             'config_context' => self::CONTEXT,
             'config_class'   => self::class,
-            'max_length'     => self::MESSAGE_MAX_LENGTH,
-            'max_items_min'  => self::MAX_ITEMS_MIN,
-            'max_items_max'  => self::MAX_ITEMS_MAX,
+            'months_min'     => self::WARNING_MONTHS_MIN,
+            'months_max'     => self::WARNING_MONTHS_MAX,
         ]);
 
         return true;
@@ -139,33 +144,26 @@ final class Config extends CommonDBTM
     {
         $clean = [];
 
-        if (array_key_exists('enabled', $input) && is_scalar($input['enabled'])) {
-            $clean['enabled'] = ((string) $input['enabled'] === '1') ? '1' : '0';
-        }
-
-        if (array_key_exists('message', $input) && is_string($input['message'])) {
-            $clean['message'] = mb_substr(trim($input['message']), 0, self::MESSAGE_MAX_LENGTH);
-        }
-
-        if (array_key_exists('max_items', $input)) {
-            $max_items = filter_var($input['max_items'], FILTER_VALIDATE_INT, [
-                'options' => ['min_range' => self::MAX_ITEMS_MIN, 'max_range' => self::MAX_ITEMS_MAX],
-            ]);
-            if ($max_items === false) {
+        if (array_key_exists('warning_months', $input)) {
+            $months = is_scalar($input['warning_months'])
+                ? filter_var($input['warning_months'], FILTER_VALIDATE_INT, [
+                    'options' => ['min_range' => self::WARNING_MONTHS_MIN, 'max_range' => self::WARNING_MONTHS_MAX],
+                ])
+                : false;
+            if ($months === false) {
                 Session::addMessageAfterRedirect(
                     htmlescape(sprintf(
-                        __('Max items must be between %1$d and %2$d.', 'myplugin'),
-                        self::MAX_ITEMS_MIN,
-                        self::MAX_ITEMS_MAX,
+                        __('The warning period must be between %1$d and %2$d months.', 'renewalplan'),
+                        self::WARNING_MONTHS_MIN,
+                        self::WARNING_MONTHS_MAX,
                     )),
                     false,
                     ERROR,
                 );
 
                 return [];
-            } else {
-                $clean['max_items'] = (string) $max_items;
             }
+            $clean['warning_months'] = (string) $months;
         }
 
         return $clean;
@@ -181,6 +179,14 @@ final class Config extends CommonDBTM
         if ($missing !== []) {
             GlpiConfig::setConfigurationValues(self::CONTEXT, $missing);
         }
+    }
+
+    /**
+     * Remove settings that are no longer used (example settings of 0.0.1).
+     */
+    public static function deleteObsoleteValues(): void
+    {
+        GlpiConfig::deleteConfigurationValues(self::CONTEXT, ['enabled', 'message', 'max_items']);
     }
 
     public static function uninstall(): void

@@ -2,7 +2,7 @@
 
 /**
  * -------------------------------------------------------------------------
- * Myplugin plugin for GLPI
+ * Renewal Plan plugin for GLPI
  * -------------------------------------------------------------------------
  *
  * MIT License
@@ -25,39 +25,54 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  * -------------------------------------------------------------------------
- * @copyright Copyright (C) 2026 by the Myplugin plugin team.
+ * @copyright Copyright (C) 2026 by the Renewal Plan plugin team.
  * @license   MIT https://opensource.org/licenses/mit-license.php
- * @link      https://github.com/pluginsGLPI/myplugin
+ * @link      https://github.com/pluginsGLPI/renewalplan
  * -------------------------------------------------------------------------
  */
 
-use GlpiPlugin\Myplugin\Config;
+use Glpi\Plugin\Hooks;
+use GlpiPlugin\Renewalplan\ComputerRenewal;
+use GlpiPlugin\Renewalplan\Config;
+use GlpiPlugin\Renewalplan\Renewal;
 
 /** @phpstan-ignore theCodingMachineSafe.function (safe to assume this isn't already defined) */
-define('PLUGIN_MYPLUGIN_VERSION', '0.0.1');
+define('PLUGIN_RENEWALPLAN_VERSION', '0.1.0');
 
 // Minimal GLPI version, inclusive
 /** @phpstan-ignore theCodingMachineSafe.function (safe to assume this isn't already defined) */
-define("PLUGIN_MYPLUGIN_MIN_GLPI_VERSION", "11.0.0");
+define("PLUGIN_RENEWALPLAN_MIN_GLPI_VERSION", "11.0.0");
 
 // Maximum GLPI version, exclusive
 /** @phpstan-ignore theCodingMachineSafe.function (safe to assume this isn't already defined) */
-define("PLUGIN_MYPLUGIN_MAX_GLPI_VERSION", "11.0.99");
+define("PLUGIN_RENEWALPLAN_MAX_GLPI_VERSION", "11.0.99");
 
 /**
  * Init hooks of the plugin.
  * REQUIRED
  */
-function plugin_init_myplugin(): void
+function plugin_init_renewalplan(): void
 {
     /** @var array<string, array<string, mixed>> $PLUGIN_HOOKS */
     global $PLUGIN_HOOKS;
 
     Plugin::registerClass(Config::class, ['addtabon' => \Config::class]);
+    Plugin::registerClass(ComputerRenewal::class, ['addtabon' => Computer::class]);
+
+    // Assets > Renewal plan
+    if (Renewal::canView()) {
+        $PLUGIN_HOOKS['menu_toadd']['renewalplan'] = ['assets' => Renewal::class];
+    }
+
+    // "Assign renewal category" on the computer list (see plugin_renewalplan_MassiveActions)
+    $PLUGIN_HOOKS['use_massive_action']['renewalplan'] = 1;
+
+    // Remove the category link when a computer is purged
+    $PLUGIN_HOOKS[Hooks::ITEM_PURGE]['renewalplan'] = [Computer::class => 'plugin_renewalplan_item_purge_computer'];
 
     // Wrench icon in Setup > Plugins
     if (Session::haveRight('config', UPDATE)) {
-        $PLUGIN_HOOKS['config_page']['myplugin'] = 'front/config.php';
+        $PLUGIN_HOOKS['config_page']['renewalplan'] = 'front/config.php';
     }
 }
 
@@ -79,18 +94,18 @@ function plugin_init_myplugin(): void
  *      }
  * }
  */
-function plugin_version_myplugin(): array
+function plugin_version_renewalplan(): array
 {
     return [
-        'name'           => 'Myplugin',
-        'version'        => PLUGIN_MYPLUGIN_VERSION,
+        'name'           => 'Renewal Plan',
+        'version'        => PLUGIN_RENEWALPLAN_VERSION,
         'author'         => '<a href="http://www.teclib.com">Teclib\'</a>',
         'license'        => 'MIT',
         'homepage'       => '',
         'requirements'   => [
             'glpi' => [
-                'min' => PLUGIN_MYPLUGIN_MIN_GLPI_VERSION,
-                'max' => PLUGIN_MYPLUGIN_MAX_GLPI_VERSION,
+                'min' => PLUGIN_RENEWALPLAN_MIN_GLPI_VERSION,
+                'max' => PLUGIN_RENEWALPLAN_MAX_GLPI_VERSION,
             ],
         ],
     ];
@@ -100,7 +115,7 @@ function plugin_version_myplugin(): array
  * Check pre-requisites before install
  * OPTIONAL
  */
-function plugin_myplugin_check_prerequisites(): bool
+function plugin_renewalplan_check_prerequisites(): bool
 {
     return true;
 }
@@ -111,14 +126,14 @@ function plugin_myplugin_check_prerequisites(): bool
  *
  * @param bool $verbose Whether to display message on failure. Defaults to false.
  */
-function plugin_myplugin_check_config(bool $verbose = false): bool
+function plugin_renewalplan_check_config(bool $verbose = false): bool
 {
     // Your configuration check
     return true;
 
     // Example:
     // if ($verbose) {
-    //    echo __('Installed / not configured', 'myplugin');
+    //    echo __('Installed / not configured', 'renewalplan');
     // }
     // return false;
 }

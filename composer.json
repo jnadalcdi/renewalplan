@@ -3,7 +3,7 @@
         "php": ">=8.2"
     },
     "config": {
-        "autoloader-suffix": "PluginMyplugin",
+        "autoloader-suffix": "PluginRenewalplan",
         "optimize-autoloader": true,
         "platform": {
             "php": "8.2.99"
@@ -12,7 +12,7 @@
     },
     "autoload-dev": {
         "psr-4": {
-            "GlpiPlugin\\Myplugin\\Tests\\": "tests/"
+            "GlpiPlugin\\Renewalplan\\Tests\\": "tests/"
         }
     }
 }

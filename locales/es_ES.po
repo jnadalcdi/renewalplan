@@ -1,0 +1,181 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: renewalplan 0.1.0\n"
+"Language: es_ES\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#, php-format
+msgid "%s left"
+msgstr "Quedan %s"
+
+msgid "All"
+msgstr "Todas"
+
+msgid "Assign renewal category"
+msgstr "Asignar categoría de renovación"
+
+msgid "Categories and periods"
+msgstr "Categorías y periodos"
+
+msgid "Clear filters"
+msgstr "Quitar filtros"
+
+msgid "Computer renewal plan"
+msgstr "Plan de renovación de ordenadores"
+
+msgid "Computers whose renewal date falls within this period are shown in orange."
+msgstr "Los ordenadores cuya fecha de renovación cae dentro de este periodo se muestran en naranja."
+
+msgid "Expired"
+msgstr "Vencido"
+
+#, php-format
+msgid "Expired %s ago"
+msgstr "Vencido hace %s"
+
+msgid "Expired less than a month ago"
+msgstr "Vencido hace menos de un mes"
+
+msgid "Expiring soon"
+msgstr "Vence pronto"
+
+msgid "Export to Excel (CSV)"
+msgstr "Exportar a Excel (CSV)"
+
+msgid "Fill in the purchase date in the \"Management\" tab (Financial and administrative information)."
+msgstr "Rellena la fecha de compra en la pestaña \"Gestión\" (Información financiera y administrativa)."
+
+msgid "Filter"
+msgstr "Filtrar"
+
+msgid "Go to computers"
+msgstr "Ir a ordenadores"
+
+msgid "Installed / not configured"
+msgstr "Instalado / sin configurar"
+
+msgid "Less than a month left"
+msgstr "Queda menos de un mes"
+
+msgid "Missing data"
+msgstr "Faltan datos"
+
+msgid "Name, serial, inventory number, user…"
+msgstr "Nombre, nº de serie, nº de inventario, usuario…"
+
+msgid "Next"
+msgstr "Siguiente"
+
+msgid "No computer matches these filters."
+msgstr "Ningún ordenador coincide con estos filtros."
+
+msgid "None (remove category)"
+msgstr "Ninguna (quitar categoría)"
+
+msgid "Office"
+msgstr "Oficina"
+
+msgid "Open renewal plan"
+msgstr "Abrir plan de renovación"
+
+#, php-format
+msgid "Page %1$d of %2$d"
+msgstr "Página %1$d de %2$d"
+
+msgid "Previous"
+msgstr "Anterior"
+
+msgid "Production"
+msgstr "Producción"
+
+msgid "Remaining"
+msgstr "Restante"
+
+msgid "Renewal"
+msgstr "Renovación"
+
+msgid "Renewal category saved."
+msgstr "Categoría de renovación guardada."
+
+msgid "Renewal date"
+msgstr "Fecha de renovación"
+
+msgid "Renewal period (years)"
+msgstr "Periodo de renovación (años)"
+
+msgid "Renewal periods are set per category in Setup > Dropdowns > Renewal categories."
+msgstr "Los periodos de renovación se definen por categoría en Configuración > Desplegables > Categorías de renovación."
+
+msgid "Renewal plan"
+msgstr "Plan de renovación"
+
+msgid "Renewal plan setup"
+msgstr "Configuración del plan de renovación"
+
+msgid "Renewal year"
+msgstr "Año de renovación"
+
+msgid "Status"
+msgstr "Estado"
+
+msgid "Technical office"
+msgstr "Oficina técnica"
+
+msgid "The renewal category could not be saved."
+msgstr "No se ha podido guardar la categoría de renovación."
+
+#, php-format
+msgid "The renewal date cannot be calculated: %s."
+msgstr "No se puede calcular la fecha de renovación: %s."
+
+#, php-format
+msgid "The renewal period must be between %1$d and %2$d years."
+msgstr "El periodo de renovación debe estar entre %1$d y %2$d años."
+
+#, php-format
+msgid "The warning period must be between %1$d and %2$d months."
+msgstr "El periodo de aviso debe estar entre %1$d y %2$d meses."
+
+msgid "To assign a category to many computers at once, go to the computer list, select them and use Actions > \"Assign renewal category\". The \"Renewal category\" column can be added to that list to find computers without category."
+msgstr "Para asignar una categoría a muchos ordenadores a la vez, ve al listado de ordenadores, selecciónalos y usa Acciones > \"Asignar categoría de renovación\". Puedes añadir la columna \"Categoría de renovación\" a ese listado para encontrar los ordenadores sin categoría."
+
+msgid "Up to date"
+msgstr "En plazo"
+
+msgid "Warn before renewal (months)"
+msgstr "Avisar antes de la renovación (meses)"
+
+msgid "Without category"
+msgstr "Sin categoría"
+
+msgid "no category"
+msgstr "sin categoría"
+
+msgid "no purchase date"
+msgstr "sin fecha de compra"
+
+#, php-format
+msgid "%d computer"
+msgid_plural "%d computers"
+msgstr[0] "%d ordenador"
+msgstr[1] "%d ordenadores"
+
+#, php-format
+msgid "%d month"
+msgid_plural "%d months"
+msgstr[0] "%d mes"
+msgstr[1] "%d meses"
+
+#, php-format
+msgid "%d year"
+msgid_plural "%d years"
+msgstr[0] "%d año"
+msgstr[1] "%d años"
+
+msgid "Renewal category"
+msgid_plural "Renewal categories"
+msgstr[0] "Categoría de renovación"
+msgstr[1] "Categorías de renovación"

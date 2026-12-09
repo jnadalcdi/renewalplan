@@ -1,6 +1,6 @@
 {#
  # -------------------------------------------------------------------------
- # Myplugin plugin for GLPI
+ # Renewal Plan plugin for GLPI
  # -------------------------------------------------------------------------
  # MIT License - see LICENSE file.
  # -------------------------------------------------------------------------
@@ -8,23 +8,22 @@
 
 {% import 'components/form/fields_macros.html.twig' as fields %}
 
-<form name="myplugin_config" action="{{ action }}" method="post" data-track-changes="true">
+<form name="renewalplan_config" action="{{ action }}" method="post" data-track-changes="true">
     <div class="card">
         <div class="card-body">
-            {{ fields.largeTitle(__('Myplugin setup', 'myplugin'), 'ti ti-settings', true) }}
+            {{ fields.largeTitle(__('Renewal plan setup', 'renewalplan'), 'ti ti-settings', true) }}
 
-            {{ fields.sliderField('enabled', config.enabled, __('Enable plugin', 'myplugin')) }}
-
-            {{ fields.textField('message', config.message, __('Message', 'myplugin'), {
-                'maxlength': max_length,
-            }) }}
-
-            {{ fields.numberField('max_items', config.max_items, __('Max items', 'myplugin'), {
-                'min': max_items_min,
-                'max': max_items_max,
+            {{ fields.numberField('warning_months', config.warning_months, __('Warn before renewal (months)', 'renewalplan'), {
+                'min': months_min,
+                'max': months_max,
                 'step': 1,
                 'required': true,
             }) }}
+
+            <ul class="text-muted mt-3 mb-0">
+                <li>{{ __('Computers whose renewal date falls within this period are shown in orange.', 'renewalplan') }}</li>
+                <li>{{ __('Renewal periods are set per category in Setup > Dropdowns > Renewal categories.', 'renewalplan') }}</li>
+            </ul>
         </div>
 
         <div class="card-footer">

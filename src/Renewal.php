@@ -1,0 +1,575 @@
+<?php
+
+/**
+ * -------------------------------------------------------------------------
+ * Renewal Plan plugin for GLPI
+ * -------------------------------------------------------------------------
+ *
+ * MIT License
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ * -------------------------------------------------------------------------
+ * @copyright Copyright (C) 2026 by the Renewal Plan plugin team.
+ * @license   MIT https://opensource.org/licenses/mit-license.php
+ * @link      https://github.com/pluginsGLPI/renewalplan
+ * -------------------------------------------------------------------------
+ */
+
+namespace GlpiPlugin\Renewalplan;
+
+use CommonGLPI;
+use Computer;
+use DateTimeImmutable;
+use DbUtils;
+use Glpi\Application\View\TemplateRenderer;
+use Html;
+use Location;
+use RuntimeException;
+use Session;
+use Symfony\Component\HttpFoundation\Response;
+
+/**
+ * Renewal plan: computes the expiry date of each computer from its purchase
+ * date (Financial information) and the renewal period of its category, and
+ * renders the renewal dashboard (Assets > Renewal plan).
+ */
+final class Renewal extends CommonGLPI
+{
+    public const STATUS_EXPIRED = 'expired';
+    public const STATUS_SOON    = 'soon';
+    public const STATUS_OK      = 'ok';
+    public const STATUS_NODATA  = 'nodata';
+
+    /** Category filter value meaning "computers without category". */
+    public const CATEGORY_NONE = -1;
+
+    public const PAGE_SIZE = 50;
+
+    private const SORTS = ['expiry', 'name', 'category', 'location', 'buy_date'];
+
+    public static $rightname = 'computer';
+
+    public static function getTypeName($nb = 0): string
+    {
+        return __('Renewal plan', 'renewalplan');
+    }
+
+    public static function getMenuName(): string
+    {
+        return self::getTypeName();
+    }
+
+    public static function getIcon(): string
+    {
+        return 'ti ti-calendar-repeat';
+    }
+
+    /**
+     * Purchase and renewal dates come from Financial information, so the
+     * infocom READ right is required in addition to computer READ.
+     */
+    public static function canView(): bool
+    {
+        return Session::haveRight('computer', READ) && Session::haveRight('infocom', READ);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function getStatusLabels(): array
+    {
+        return [
+            self::STATUS_EXPIRED => __('Expired', 'renewalplan'),
+            self::STATUS_SOON    => __('Expiring soon', 'renewalplan'),
+            self::STATUS_OK      => __('Up to date', 'renewalplan'),
+            self::STATUS_NODATA  => __('Missing data', 'renewalplan'),
+        ];
+    }
+
+    /**
+     * Bootstrap contextual color of each status (row and badge).
+     *
+     * @return array<string, string>
+     */
+    public static function getStatusColors(): array
+    {
+        return [
+            self::STATUS_EXPIRED => 'danger',
+            self::STATUS_SOON    => 'warning',
+            self::STATUS_OK      => 'success',
+            self::STATUS_NODATA  => 'secondary',
+        ];
+    }
+
+    /**
+     * Sanitize dashboard filters coming from the query string.
+     *
+     * @param array<string, mixed> $params
+     *
+     * @return array{q: string, category: int, locations_id: int, status: string, year: int, sort: string, order: string, page: int}
+     */
+    public static function getFilters(array $params): array
+    {
+        $string = static fn(string $key): string => is_string($params[$key] ?? null) ? trim($params[$key]) : '';
+        $int    = static fn(string $key): int => is_scalar($params[$key] ?? null) ? (int) $params[$key] : 0;
+
+        $status = $string('status');
+        $sort   = $string('sort');
+
+        return [
+            'q'            => mb_substr($string('q'), 0, 100),
+            'category'     => max(self::CATEGORY_NONE, $int('category')),
+            'locations_id' => max(0, $int('locations_id')),
+            'status'       => array_key_exists($status, self::getStatusLabels()) ? $status : '',
+            'year'         => max(0, $int('year')),
+            'sort'         => in_array($sort, self::SORTS, true) ? $sort : 'expiry',
+            'order'        => $string('order') === 'desc' ? 'desc' : 'asc',
+            'page'         => max(1, $int('page')),
+        ];
+    }
+
+    /**
+     * Expiry date and status for a purchase date and a renewal period.
+     *
+     * @return array{expiry: ?string, status: string, months_left: ?int}
+     */
+    public static function compute(?string $buy_date, ?int $renewal_years, DateTimeImmutable $today, int $warning_months): array
+    {
+        if (empty($buy_date) || empty($renewal_years) || $renewal_years < 1) {
+            return ['expiry' => null, 'status' => self::STATUS_NODATA, 'months_left' => null];
+        }
+
+        $purchase = DateTimeImmutable::createFromFormat('!Y-m-d', substr($buy_date, 0, 10));
+        if ($purchase === false) {
+            return ['expiry' => null, 'status' => self::STATUS_NODATA, 'months_left' => null];
+        }
+
+        $expiry = $purchase->modify(sprintf('+%d years', $renewal_years));
+        if ($expiry->format('m') !== $purchase->format('m')) {
+            // Bought on 29 February: renew on 28 February, not 1 March.
+            $expiry = $expiry->modify('last day of previous month');
+        }
+        $diff   = $today->diff($expiry);
+        $months = ($diff->y * 12 + $diff->m) * ($diff->invert ? -1 : 1);
+
+        if ($expiry < $today) {
+            $status = self::STATUS_EXPIRED;
+        } elseif ($expiry <= $today->modify(sprintf('+%d months', $warning_months))) {
+            $status = self::STATUS_SOON;
+        } else {
+            $status = self::STATUS_OK;
+        }
+
+        return ['expiry' => $expiry->format('Y-m-d'), 'status' => $status, 'months_left' => $months];
+    }
+
+    /**
+     * Human readable remaining time, e.g. "2 years 3 months left" or "Expired 5 months ago".
+     */
+    public static function formatRemaining(?int $months, string $status): string
+    {
+        if ($months === null) {
+            return '';
+        }
+
+        if ($months === 0) {
+            return $status === self::STATUS_EXPIRED
+                ? __('Expired less than a month ago', 'renewalplan')
+                : __('Less than a month left', 'renewalplan');
+        }
+
+        $abs   = abs($months);
+        $years = intdiv($abs, 12);
+        $rest  = $abs % 12;
+        $parts = [];
+        if ($years > 0) {
+            $parts[] = sprintf(_n('%d year', '%d years', $years, 'renewalplan'), $years);
+        }
+        if ($rest > 0) {
+            $parts[] = sprintf(_n('%d month', '%d months', $rest, 'renewalplan'), $rest);
+        }
+        $duration = implode(' ', $parts);
+
+        if ($status === self::STATUS_EXPIRED) {
+            return sprintf(__('Expired %s ago', 'renewalplan'), $duration);
+        }
+
+        return sprintf(__('%s left', 'renewalplan'), $duration);
+    }
+
+    /**
+     * Renewal data of a single computer (used by the computer tab).
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function computeForComputer(int $computers_id): ?array
+    {
+        $rows = self::fetchRows(['glpi_computers.id' => $computers_id], false);
+
+        return $rows[0] ?? null;
+    }
+
+    /**
+     * Rows of the dashboard, with counters and pagination.
+     *
+     * @param array{q: string, category: int, locations_id: int, status: string, year: int, sort: string, order: string, page: int} $filters
+     *
+     * @return array{rows: array<int, array<string, mixed>>, total: int, page: int, pages: int, counters: array<string, int>, years: array<int, int>}
+     */
+    public static function getDashboardData(array $filters, bool $paginate = true): array
+    {
+        $rows = self::fetchRows(self::buildCriteria($filters), true);
+
+        // Counters and year list reflect all filters except status and year,
+        // so clicking a counter never shows "0 results" by surprise.
+        $counters = array_fill_keys(array_keys(self::getStatusLabels()), 0);
+        $years    = [];
+        foreach ($rows as $row) {
+            $counters[$row['status']]++;
+            if ($row['expiry'] !== null) {
+                $year         = (int) substr($row['expiry'], 0, 4);
+                $years[$year] = $year;
+            }
+        }
+        ksort($years);
+
+        $rows = array_values(array_filter(
+            $rows,
+            static fn(array $row): bool => ($filters['status'] === '' || $row['status'] === $filters['status'])
+                && ($filters['year'] === 0 || ($row['expiry'] !== null && (int) substr($row['expiry'], 0, 4) === $filters['year'])),
+        ));
+
+        self::sortRows($rows, $filters['sort'], $filters['order']);
+
+        $total = count($rows);
+        $pages = max(1, (int) ceil($total / self::PAGE_SIZE));
+        $page  = min($filters['page'], $pages);
+        if ($paginate) {
+            $rows = array_slice($rows, ($page - 1) * self::PAGE_SIZE, self::PAGE_SIZE);
+        }
+
+        return [
+            'rows'     => $rows,
+            'total'    => $total,
+            'page'     => $page,
+            'pages'    => $pages,
+            'counters' => $counters,
+            'years'    => array_values($years),
+        ];
+    }
+
+    /**
+     * SQL criteria for the text, category and location filters.
+     *
+     * @param array{q: string, category: int, locations_id: int} $filters
+     *
+     * @return array<int|string, mixed>
+     */
+    private static function buildCriteria(array $filters): array
+    {
+        $criteria = [];
+
+        if ($filters['q'] !== '') {
+            $like       = ['LIKE', '%' . $filters['q'] . '%'];
+            $criteria[] = ['OR' => [
+                'glpi_computers.name'        => $like,
+                'glpi_computers.serial'      => $like,
+                'glpi_computers.otherserial' => $like,
+                'glpi_users.name'            => $like,
+                'glpi_users.realname'        => $like,
+                'glpi_users.firstname'       => $like,
+            ]];
+        }
+
+        if ($filters['category'] === self::CATEGORY_NONE) {
+            $criteria[Category::getTable() . '.id'] = null;
+        } elseif ($filters['category'] > 0) {
+            $criteria[Category::getTable() . '.id'] = $filters['category'];
+        }
+
+        if ($filters['locations_id'] > 0) {
+            $criteria['glpi_computers.locations_id'] = (new DbUtils())->getSonsOf('glpi_locations', $filters['locations_id']);
+        }
+
+        return $criteria;
+    }
+
+    /**
+     * @param array<int|string, mixed> $criteria
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private static function fetchRows(array $criteria, bool $restrict_entities): array
+    {
+        /** @var \DBmysql $DB */
+        global $DB;
+
+        $categories = Category::getTable();
+        $links      = ComputerRenewal::getTable();
+        $fk         = Category::getForeignKeyField();
+
+        // List of AND groups: avoids key collisions between criteria sets.
+        $where = [
+            [
+                'glpi_computers.is_deleted'  => 0,
+                'glpi_computers.is_template' => 0,
+            ],
+        ];
+        if ($criteria !== []) {
+            $where[] = $criteria;
+        }
+        if ($restrict_entities) {
+            $where[] = (new DbUtils())->getEntitiesRestrictCriteria('glpi_computers', '', '', true);
+        }
+
+        $iterator = $DB->request([
+            'SELECT'    => [
+                'glpi_computers.id',
+                'glpi_computers.name',
+                'glpi_computers.serial',
+                'glpi_computers.otherserial',
+                'glpi_computers.users_id',
+                'glpi_locations.completename AS location',
+                'glpi_users.name AS user_login',
+                'glpi_users.realname AS user_realname',
+                'glpi_users.firstname AS user_firstname',
+                'glpi_infocoms.buy_date',
+                "$categories.id AS category_id",
+                "$categories.name AS category",
+                "$categories.renewal_years",
+            ],
+            'FROM'      => 'glpi_computers',
+            'LEFT JOIN' => [
+                'glpi_locations' => ['ON' => ['glpi_locations' => 'id', 'glpi_computers' => 'locations_id']],
+                'glpi_users'     => ['ON' => ['glpi_users' => 'id', 'glpi_computers' => 'users_id']],
+                'glpi_infocoms'  => ['ON' => [
+                    'glpi_infocoms'  => 'items_id',
+                    'glpi_computers' => 'id',
+                    ['AND' => ['glpi_infocoms.itemtype' => Computer::class]],
+                ]],
+                $links           => ['ON' => [$links => 'computers_id', 'glpi_computers' => 'id']],
+                $categories      => ['ON' => [$categories => 'id', $links => $fk]],
+            ],
+            'WHERE'     => $where,
+        ]);
+
+        $today          = new DateTimeImmutable('today');
+        $warning_months = (int) Config::getValues()['warning_months'];
+
+        $rows = [];
+        foreach ($iterator as $data) {
+            $years    = $data['renewal_years'] !== null ? (int) $data['renewal_years'] : null;
+            $computed = self::compute($data['buy_date'], $years, $today, $warning_months);
+
+            $user = trim(($data['user_realname'] ?? '') . ' ' . ($data['user_firstname'] ?? ''));
+            if ($user === '') {
+                $user = (string) ($data['user_login'] ?? '');
+            }
+
+            $rows[] = [
+                'id'            => (int) $data['id'],
+                'name'          => (string) ($data['name'] ?? ''),
+                'url'           => Computer::getFormURLWithID((int) $data['id']),
+                'serial'        => (string) ($data['serial'] ?? ''),
+                'otherserial'   => (string) ($data['otherserial'] ?? ''),
+                'location'      => (string) ($data['location'] ?? ''),
+                'user'          => $user,
+                'category'      => (string) ($data['category'] ?? ''),
+                'renewal_years' => $years,
+                'buy_date'      => $data['buy_date'] !== null ? substr((string) $data['buy_date'], 0, 10) : null,
+                'expiry'        => $computed['expiry'],
+                'status'        => $computed['status'],
+                'months_left'   => $computed['months_left'],
+                'remaining'     => self::formatRemaining($computed['months_left'], $computed['status']),
+                'missing'       => self::describeMissing($data['category_id'] !== null, !empty($data['buy_date'])),
+            ];
+        }
+
+        return $rows;
+    }
+
+    private static function describeMissing(bool $has_category, bool $has_buy_date): string
+    {
+        $missing = [];
+        if (!$has_category) {
+            $missing[] = __('no category', 'renewalplan');
+        }
+        if (!$has_buy_date) {
+            $missing[] = __('no purchase date', 'renewalplan');
+        }
+
+        return implode(', ', $missing);
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $rows
+     */
+    private static function sortRows(array &$rows, string $sort, string $order): void
+    {
+        $key = match ($sort) {
+            'name'     => 'name',
+            'category' => 'category',
+            'location' => 'location',
+            'buy_date' => 'buy_date',
+            default    => 'expiry',
+        };
+        $direction = $order === 'desc' ? -1 : 1;
+
+        usort($rows, static function (array $a, array $b) use ($key, $direction): int {
+            $va = $a[$key];
+            $vb = $b[$key];
+            // Empty values always last, whatever the direction.
+            if ($va === null || $va === '') {
+                return ($vb === null || $vb === '') ? strcasecmp($a['name'], $b['name']) : 1;
+            }
+            if ($vb === null || $vb === '') {
+                return -1;
+            }
+
+            return $direction * (strnatcasecmp((string) $va, (string) $vb) ?: strcasecmp($a['name'], $b['name']));
+        });
+    }
+
+    /**
+     * @param array{q: string, category: int, locations_id: int, status: string, year: int, sort: string, order: string, page: int} $filters
+     */
+    public static function showDashboard(array $filters): void
+    {
+        $data = self::getDashboardData($filters);
+
+        $categories = [];
+        foreach ((new Category())->find([], ['name']) as $category) {
+            $categories[] = [
+                'id'    => (int) $category['id'],
+                'name'  => (string) $category['name'],
+                'years' => (int) $category['renewal_years'],
+            ];
+        }
+
+        foreach ($data['rows'] as &$row) {
+            $row['buy_date_display'] = $row['buy_date'] !== null ? Html::convDate($row['buy_date']) : '';
+            $row['expiry_display']   = $row['expiry'] !== null ? Html::convDate($row['expiry']) : '';
+        }
+        unset($row);
+
+        TemplateRenderer::getInstance()->display('@renewalplan/renewal.html.twig', [
+            'filters'          => $filters,
+            'rows'             => $data['rows'],
+            'total'            => $data['total'],
+            'counters'         => $data['counters'],
+            'years'            => $data['years'],
+            'categories'       => $categories,
+            'category_label'   => Category::getTypeName(1),
+            'category_none'    => self::CATEGORY_NONE,
+            'location_select'  => Location::dropdown([
+                'name'    => 'locations_id',
+                'value'   => $filters['locations_id'],
+                'entity'  => $_SESSION['glpiactiveentities'] ?? [],
+                'display' => false,
+                'width'   => '100%',
+            ]),
+            'status_labels'    => self::getStatusLabels(),
+            'status_colors'    => self::getStatusColors(),
+            'warning_months'   => (int) Config::getValues()['warning_months'],
+            'page'             => $data['page'],
+            'pages'            => $data['pages'],
+            'base_url'         => self::getSearchURL(),
+            'can_config'       => Session::haveRight('config', UPDATE),
+            'config_url'       => Config::getConfigPageURL(),
+            'can_categories'   => Category::canView(),
+            'categories_url'   => Category::getSearchURL(),
+            'can_mass_assign'  => Computer::canUpdate(),
+            'computers_url'    => Computer::getSearchURL(),
+        ]);
+    }
+
+    /**
+     * The filtered list (all pages) as a CSV file readable by Excel.
+     *
+     * @param array{q: string, category: int, locations_id: int, status: string, year: int, sort: string, order: string, page: int} $filters
+     */
+    public static function getCsvResponse(array $filters): Response
+    {
+        $data   = self::getDashboardData($filters, false);
+        $labels = self::getStatusLabels();
+
+        $out = fopen('php://temp', 'r+');
+        if ($out === false) {
+            throw new RuntimeException('Unable to open temporary stream.');
+        }
+        fwrite($out, "\xEF\xBB\xBF"); // UTF-8 BOM so Excel detects the encoding
+
+        $line = static fn(array $cells) => fputcsv($out, array_map([self::class, 'csvCell'], $cells), ';', '"', '\\');
+
+        $line([
+            __('Status', 'renewalplan'),
+            __('Name'),
+            Category::getTypeName(1),
+            __('Renewal period (years)', 'renewalplan'),
+            Location::getTypeName(1),
+            __('User'),
+            __('Serial number'),
+            __('Inventory number'),
+            __('Date of purchase'),
+            __('Renewal date', 'renewalplan'),
+            __('Remaining', 'renewalplan'),
+            __('Missing data', 'renewalplan'),
+        ]);
+        foreach ($data['rows'] as $row) {
+            $line([
+                $labels[$row['status']],
+                $row['name'],
+                $row['category'],
+                $row['renewal_years'] ?? '',
+                $row['location'],
+                $row['user'],
+                $row['serial'],
+                $row['otherserial'],
+                $row['buy_date'] ?? '',
+                $row['expiry'] ?? '',
+                $row['remaining'],
+                $row['missing'],
+            ]);
+        }
+
+        rewind($out);
+        $content = (string) stream_get_contents($out);
+        fclose($out);
+
+        return new Response($content, 200, [
+            'Content-Type'        => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="renewal-plan-' . date('Y-m-d') . '.csv"',
+            'Cache-Control'       => 'no-store',
+        ]);
+    }
+
+    /**
+     * Neutralize spreadsheet formulas (CSV injection): a cell starting with
+     * = + - @ or a control char is prefixed with a quote.
+     */
+    public static function csvCell(mixed $value): string
+    {
+        $value = (string) $value;
+        if ($value !== '' && in_array($value[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+            return "'" . $value;
+        }
+
+        return $value;
+    }
+}

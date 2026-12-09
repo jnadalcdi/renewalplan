@@ -2,7 +2,7 @@
 
 /**
  * -------------------------------------------------------------------------
- * Myplugin plugin for GLPI
+ * Renewal Plan plugin for GLPI
  * -------------------------------------------------------------------------
  *
  * MIT License
@@ -25,9 +25,9 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  * -------------------------------------------------------------------------
- * @copyright Copyright (C) 2026 by the Myplugin plugin team.
+ * @copyright Copyright (C) 2026 by the Renewal Plan plugin team.
  * @license   MIT https://opensource.org/licenses/mit-license.php
- * @link      https://github.com/pluginsGLPI/myplugin
+ * @link      https://github.com/pluginsGLPI/renewalplan
  * -------------------------------------------------------------------------
  */
 

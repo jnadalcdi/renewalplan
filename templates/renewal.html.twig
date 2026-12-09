@@ -1,0 +1,241 @@
+{#
+ # -------------------------------------------------------------------------
+ # Renewal Plan plugin for GLPI
+ # -------------------------------------------------------------------------
+ # MIT License - see LICENSE file.
+ # -------------------------------------------------------------------------
+ #}
+
+{% set status_icons = {
+    'expired': 'ti ti-alert-octagon',
+    'soon': 'ti ti-alert-triangle',
+    'ok': 'ti ti-circle-check',
+    'nodata': 'ti ti-help-circle',
+} %}
+
+{% macro sort_link(label, key, filters, base_url) %}
+    {% set active = filters.sort == key %}
+    {% set next_order = active and filters.order == 'asc' ? 'desc' : 'asc' %}
+    <a href="{{ base_url }}?{{ filters|merge({'sort': key, 'order': next_order, 'page': 1})|url_encode }}"
+       class="text-reset text-nowrap">
+        {{ label }}
+        {% if active %}
+            <i class="ti {{ filters.order == 'asc' ? 'ti-sort-ascending' : 'ti-sort-descending' }}"></i>
+        {% endif %}
+    </a>
+{% endmacro %}
+
+<div class="container-fluid renewalplan-renewal">
+    {# Header #}
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <h2 class="mb-0 me-auto">
+            <i class="ti ti-calendar-repeat me-1"></i>
+            {{ __('Computer renewal plan', 'renewalplan') }}
+        </h2>
+        <a class="btn btn-outline-secondary" href="{{ base_url }}?{{ filters|merge({'export': 'csv'})|url_encode }}">
+            <i class="ti ti-file-spreadsheet"></i>
+            <span>{{ __('Export to Excel (CSV)', 'renewalplan') }}</span>
+        </a>
+        {% if can_categories %}
+            <a class="btn btn-outline-secondary" href="{{ categories_url }}">
+                <i class="ti ti-category"></i>
+                <span>{{ __('Categories and periods', 'renewalplan') }}</span>
+            </a>
+        {% endif %}
+        {% if can_config %}
+            <a class="btn btn-outline-secondary" href="{{ config_url }}" title="{{ __('Setup') }}">
+                <i class="ti ti-settings"></i>
+            </a>
+        {% endif %}
+    </div>
+
+    {# Counters: click to filter by status #}
+    <div class="row g-3 mb-3">
+        {% for status, label in status_labels %}
+            {% set color = status_colors[status] %}
+            {% set active = filters.status == status %}
+            <div class="col-6 col-lg-3">
+                <a class="card card-link card-sm text-reset h-100 {{ active ? 'border-' ~ color ~ ' border-2' : '' }}"
+                   href="{{ base_url }}?{{ filters|merge({'status': active ? '' : status, 'page': 1})|url_encode }}">
+                    <div class="card-body d-flex align-items-center gap-3">
+                        <span class="avatar bg-{{ color }} text-{{ color }}-fg">
+                            <i class="{{ status_icons[status] }} fs-2"></i>
+                        </span>
+                        <div>
+                            <div class="fs-1 fw-bold lh-1">{{ counters[status] }}</div>
+                            <div class="text-muted">
+                                {{ label }}
+                                {% if status == 'soon' %}
+                                    <small>({{ _n('%d month', '%d months', warning_months, 'renewalplan')|format(warning_months) }})</small>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        {% endfor %}
+    </div>
+
+    {# Filters #}
+    <form method="get" action="{{ base_url }}" class="card mb-3">
+        <div class="card-body">
+            <div class="row g-2 align-items-end">
+                <div class="col-12 col-md-4 col-xl-3">
+                    <label class="form-label" for="renewalplan_q">{{ __('Search') }}</label>
+                    <div class="input-icon">
+                        <span class="input-icon-addon"><i class="ti ti-search"></i></span>
+                        <input type="search" class="form-control" id="renewalplan_q" name="q" value="{{ filters.q }}"
+                               maxlength="100" placeholder="{{ __('Name, serial, inventory number, user…', 'renewalplan') }}">
+                    </div>
+                </div>
+                <div class="col-6 col-md-4 col-xl-2">
+                    <label class="form-label" for="renewalplan_category">{{ category_label }}</label>
+                    <select class="form-select" id="renewalplan_category" name="category">
+                        <option value="0">{{ __('All', 'renewalplan') }}</option>
+                        {% for category in categories %}
+                            <option value="{{ category.id }}" {{ filters.category == category.id ? 'selected' : '' }}>
+                                {{ category.name }} ({{ _n('%d year', '%d years', category.years, 'renewalplan')|format(category.years) }})
+                            </option>
+                        {% endfor %}
+                        <option value="{{ category_none }}" {{ filters.category == category_none ? 'selected' : '' }}>
+                            {{ __('Without category', 'renewalplan') }}
+                        </option>
+                    </select>
+                </div>
+                <div class="col-6 col-md-4 col-xl-2">
+                    <label class="form-label">{{ 'Location'|itemtype_name(1) }}</label>
+                    {{ location_select|raw }}
+                </div>
+                <div class="col-6 col-md-4 col-xl-2">
+                    <label class="form-label" for="renewalplan_status">{{ __('Status', 'renewalplan') }}</label>
+                    <select class="form-select" id="renewalplan_status" name="status">
+                        <option value="">{{ __('All', 'renewalplan') }}</option>
+                        {% for status, label in status_labels %}
+                            <option value="{{ status }}" {{ filters.status == status ? 'selected' : '' }}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-6 col-md-4 col-xl-1">
+                    <label class="form-label" for="renewalplan_year">{{ __('Renewal year', 'renewalplan') }}</label>
+                    <select class="form-select" id="renewalplan_year" name="year">
+                        <option value="0">{{ __('All', 'renewalplan') }}</option>
+                        {% for year in years %}
+                            <option value="{{ year }}" {{ filters.year == year ? 'selected' : '' }}>{{ year }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-12 col-md-4 col-xl-2 d-flex gap-2">
+                    <input type="hidden" name="sort" value="{{ filters.sort }}">
+                    <input type="hidden" name="order" value="{{ filters.order }}">
+                    <button type="submit" class="btn btn-primary flex-fill">
+                        <i class="ti ti-filter"></i>
+                        <span>{{ __('Filter', 'renewalplan') }}</span>
+                    </button>
+                    <a href="{{ base_url }}" class="btn btn-outline-secondary" title="{{ __('Clear filters', 'renewalplan') }}">
+                        <i class="ti ti-filter-off"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </form>
+
+    {# Results #}
+    <div class="card">
+        <div class="card-header d-flex flex-wrap gap-2 align-items-center">
+            <h3 class="card-title me-auto">
+                {{ _n('%d computer', '%d computers', total, 'renewalplan')|format(total) }}
+            </h3>
+            {% for status, label in status_labels %}
+                <span class="badge bg-{{ status_colors[status] }} text-{{ status_colors[status] }}-fg">{{ label }}</span>
+            {% endfor %}
+        </div>
+
+        {% if rows is empty %}
+            <div class="card-body text-center text-muted py-5">
+                <i class="ti ti-mood-empty fs-1 d-block mb-2"></i>
+                {{ __('No computer matches these filters.', 'renewalplan') }}
+            </div>
+        {% else %}
+            <div class="table-responsive">
+                <table class="table table-hover table-vcenter card-table mb-0">
+                    <thead>
+                        <tr>
+                            <th>{{ __('Status', 'renewalplan') }}</th>
+                            <th>{{ _self.sort_link(__('Name'), 'name', filters, base_url) }}</th>
+                            <th>{{ _self.sort_link(category_label, 'category', filters, base_url) }}</th>
+                            <th>{{ _self.sort_link('Location'|itemtype_name(1), 'location', filters, base_url) }}</th>
+                            <th>{{ __('User') }}</th>
+                            <th>{{ __('Serial number') }}</th>
+                            <th>{{ __('Inventory number') }}</th>
+                            <th>{{ _self.sort_link(__('Date of purchase'), 'buy_date', filters, base_url) }}</th>
+                            <th>{{ _self.sort_link(__('Renewal date', 'renewalplan'), 'expiry', filters, base_url) }}</th>
+                            <th>{{ __('Remaining', 'renewalplan') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in rows %}
+                            {% set color = status_colors[row.status] %}
+                            <tr class="table-{{ color }}">
+                                <td class="text-nowrap">
+                                    <span class="badge bg-{{ color }} text-{{ color }}-fg">
+                                        <i class="{{ status_icons[row.status] }}"></i>
+                                        {{ status_labels[row.status] }}
+                                    </span>
+                                    {% if row.missing %}
+                                        <div class="small text-muted">{{ row.missing }}</div>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <a href="{{ row.url }}" class="fw-bold">{{ row.name ?: ('(' ~ row.id ~ ')') }}</a>
+                                </td>
+                                <td>
+                                    {% if row.category %}
+                                        {{ row.category }}
+                                        <span class="text-muted small">({{ _n('%d year', '%d years', row.renewal_years, 'renewalplan')|format(row.renewal_years) }})</span>
+                                    {% else %}
+                                        <span class="text-muted">—</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ row.location }}</td>
+                                <td>{{ row.user }}</td>
+                                <td>{{ row.serial }}</td>
+                                <td>{{ row.otherserial }}</td>
+                                <td class="text-nowrap">{{ row.buy_date_display ?: '—' }}</td>
+                                <td class="text-nowrap fw-bold">{{ row.expiry_display ?: '—' }}</td>
+                                <td class="text-nowrap">{{ row.remaining }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            {% if pages > 1 %}
+                <div class="card-footer d-flex align-items-center">
+                    <span class="text-muted me-auto">
+                        {{ __('Page %1$d of %2$d', 'renewalplan')|format(page, pages) }}
+                    </span>
+                    <ul class="pagination m-0">
+                        <li class="page-item {{ page <= 1 ? 'disabled' : '' }}">
+                            <a class="page-link" href="{{ base_url }}?{{ filters|merge({'page': page - 1})|url_encode }}">
+                                <i class="ti ti-chevron-left"></i> {{ __('Previous', 'renewalplan') }}
+                            </a>
+                        </li>
+                        <li class="page-item {{ page >= pages ? 'disabled' : '' }}">
+                            <a class="page-link" href="{{ base_url }}?{{ filters|merge({'page': page + 1})|url_encode }}">
+                                {{ __('Next', 'renewalplan') }} <i class="ti ti-chevron-right"></i>
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            {% endif %}
+        {% endif %}
+    </div>
+
+    {% if can_mass_assign %}
+        <div class="alert alert-info mt-3">
+            <i class="ti ti-bulb me-1"></i>
+            {{ __('To assign a category to many computers at once, go to the computer list, select them and use Actions > "Assign renewal category". The "Renewal category" column can be added to that list to find computers without category.', 'renewalplan') }}
+            <a href="{{ computers_url }}" class="alert-link ms-1">{{ __('Go to computers', 'renewalplan') }}</a>
+        </div>
+    {% endif %}
+</div>

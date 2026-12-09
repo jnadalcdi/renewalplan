@@ -32,7 +32,7 @@ jobs:
       matrix: ${{ fromJson(needs.generate-ci-matrix.outputs.matrix) }}
     uses: "glpi-project/plugin-ci-workflows/.github/workflows/continuous-integration.yml@v1"
     with:
-      plugin-key: "myplugin"
+      plugin-key: "renewalplan"
       glpi-version: "${{ matrix.glpi-version }}"
       php-version: "${{ matrix.php-version }}"
       db-image: "${{ matrix.db-image }}"
@@ -41,4 +41,4 @@ jobs:
     needs: "ci"
     uses: "glpi-project/plugin-ci-workflows/.github/workflows/coverage-report.yml@v1"
     with:
-      plugin-key: "myplugin"
+      plugin-key: "renewalplan"

@@ -1,4 +1,4 @@
-# Myplugin GLPI plugin
+# Renewal Plan GLPI plugin
 
 Add your plugin description here.
 
