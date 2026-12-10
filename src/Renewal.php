@@ -64,7 +64,12 @@ final class Renewal extends CommonGLPI
     public const AREA_NONE = -1;
     public const TYPE_NONE = -1;
 
-    public const PAGE_SIZE = 50;
+    /** Default and allowed numbers of rows per page of the list. */
+    public const PAGE_SIZE  = 50;
+    public const PAGE_SIZES = [25, 50, 100, 200, 500];
+
+    /** Session key remembering the rows per page chosen by the user. */
+    private const SESSION_PAGE_SIZE = 'plugin_renewalplan_page_size';
 
     private const SORTS = ['expiry', 'name', 'area', 'type', 'location', 'buy_date'];
 
@@ -138,11 +143,31 @@ final class Renewal extends CommonGLPI
     }
 
     /**
+     * Rows per page: remembered in the session when chosen, so the list
+     * keeps it when opened again from the menu.
+     *
+     * @param array<string, mixed> $params query string
+     *
+     * @return array<string, mixed>
+     */
+    public static function applyRememberedPageSize(array $params): array
+    {
+        $limit = is_scalar($params['limit'] ?? null) ? (int) $params['limit'] : 0;
+        if (in_array($limit, self::PAGE_SIZES, true)) {
+            $_SESSION[self::SESSION_PAGE_SIZE] = $limit;
+        } elseif (in_array($_SESSION[self::SESSION_PAGE_SIZE] ?? null, self::PAGE_SIZES, true)) {
+            $params['limit'] = $_SESSION[self::SESSION_PAGE_SIZE];
+        }
+
+        return $params;
+    }
+
+    /**
      * Sanitize dashboard filters coming from the query string.
      *
      * @param array<string, mixed> $params
      *
-     * @return array{q: string, area: int, type: int, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, order: string, page: int}
+     * @return array{q: string, area: int, type: int, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, order: string, page: int, limit: int}
      */
     public static function getFilters(array $params): array
     {
@@ -164,6 +189,7 @@ final class Renewal extends CommonGLPI
             'sort'         => in_array($sort, self::SORTS, true) ? $sort : 'expiry',
             'order'        => $string('order') === 'desc' ? 'desc' : 'asc',
             'page'         => max(1, $int('page')),
+            'limit'        => in_array($int('limit'), self::PAGE_SIZES, true) ? $int('limit') : self::PAGE_SIZE,
         ];
     }
 
@@ -251,7 +277,7 @@ final class Renewal extends CommonGLPI
     /**
      * Rows of the dashboard, with counters and pagination.
      *
-     * @param array{q: string, area: int, type: int, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, order: string, page: int} $filters
+     * @param array{q: string, area: int, type: int, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, order: string, page: int, limit: int} $filters
      *
      * @return array{rows: array<int, array<string, mixed>>, total: int, page: int, pages: int, counters: array<string, int>, years: array<int, int>, matrix: array<string, mixed>}
      */
@@ -292,10 +318,10 @@ final class Renewal extends CommonGLPI
         self::sortRows($rows, $filters['sort'], $filters['order']);
 
         $total = count($rows);
-        $pages = max(1, (int) ceil($total / self::PAGE_SIZE));
+        $pages = max(1, (int) ceil($total / $filters['limit']));
         $page  = min($filters['page'], $pages);
         if ($paginate) {
-            $rows = array_slice($rows, ($page - 1) * self::PAGE_SIZE, self::PAGE_SIZE);
+            $rows = array_slice($rows, ($page - 1) * $filters['limit'], $filters['limit']);
         }
 
         return [
@@ -586,7 +612,7 @@ final class Renewal extends CommonGLPI
     }
 
     /**
-     * @param array{q: string, area: int, type: int, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, order: string, page: int} $filters
+     * @param array{q: string, area: int, type: int, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, order: string, page: int, limit: int} $filters
      */
     public static function showDashboard(array $filters): void
     {
@@ -615,6 +641,7 @@ final class Renewal extends CommonGLPI
             ]),
             'warning_months'   => (int) Config::getValues()['warning_months'],
             'page'             => $data['page'],
+            'page_sizes'       => self::PAGE_SIZES,
             'pages'            => $data['pages'],
             'base_url'         => self::getSearchURL(),
             'can_config'       => Session::haveRight('config', UPDATE),
@@ -882,7 +909,7 @@ final class Renewal extends CommonGLPI
     /**
      * The filtered list (all pages) as a CSV file readable by Excel.
      *
-     * @param array{q: string, area: int, type: int, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, order: string, page: int} $filters
+     * @param array{q: string, area: int, type: int, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, order: string, page: int, limit: int} $filters
      */
     public static function getCsvResponse(array $filters): Response
     {

@@ -38,7 +38,7 @@ if (!Renewal::canView()) {
     throw new Glpi\Exception\Http\AccessDeniedHttpException();
 }
 
-$filters = Renewal::getFilters($_GET);
+$filters = Renewal::getFilters(Renewal::applyRememberedPageSize($_GET));
 
 if (($_GET['export'] ?? '') === 'csv') {
     return Renewal::getCsvResponse($filters);

@@ -225,6 +225,7 @@
                 <div class="col-12 col-md-4 col-xl-2 d-flex gap-2">
                     <input type="hidden" name="sort" value="{{ filters.sort }}">
                     <input type="hidden" name="order" value="{{ filters.order }}">
+                    <input type="hidden" name="limit" value="{{ filters.limit }}">
                     {% if filters.edit %}
                         <input type="hidden" name="edit" value="1">
                     {% endif %}
@@ -328,11 +329,24 @@
                 </table>
             </div>
 
-            {% if pages > 1 %}
-                <div class="card-footer d-flex align-items-center">
-                    <span class="text-muted me-auto">
-                        {{ __('Page %1$d of %2$d', 'renewalplan')|format(page, pages) }}
-                    </span>
+            {% if total > page_sizes|first %}
+                <div class="card-footer d-flex flex-wrap align-items-center gap-3">
+                    {% if pages > 1 %}
+                        <span class="text-muted">
+                            {{ __('Page %1$d of %2$d', 'renewalplan')|format(page, pages) }}
+                        </span>
+                    {% endif %}
+                    <div class="d-flex align-items-center gap-2 me-auto">
+                        <span class="text-muted">{{ __('Rows per page', 'renewalplan') }}</span>
+                        <div class="btn-group btn-group-sm" role="group" aria-label="{{ __('Rows per page', 'renewalplan') }}">
+                            {% for size in page_sizes %}
+                                <a class="btn {{ filters.limit == size ? 'btn-primary' : 'btn-outline-secondary' }}"
+                                   href="{{ base_url }}?{{ filters|merge({'limit': size, 'page': 1})|url_encode }}"
+                                   {% if filters.limit == size %}aria-current="true"{% endif %}>{{ size }}</a>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% if pages > 1 %}
                     <ul class="pagination m-0">
                         <li class="page-item {{ page <= 1 ? 'disabled' : '' }}">
                             <a class="page-link" href="{{ base_url }}?{{ filters|merge({'page': page - 1})|url_encode }}">
@@ -345,6 +359,7 @@
                             </a>
                         </li>
                     </ul>
+                    {% endif %}
                 </div>
             {% endif %}
         {% endif %}

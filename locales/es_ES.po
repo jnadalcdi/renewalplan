@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: renewalplan 0.5.1\n"
+"Project-Id-Version: renewalplan 0.5.2\n"
 "Language: es_ES\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -339,3 +339,6 @@ msgstr "Terminar edición"
 
 msgid "Tick the computers to review; each change is saved at once."
 msgstr "Marca los ordenadores que hay que revisar; cada cambio se guarda al momento."
+
+msgid "Rows per page"
+msgstr "Líneas por página"
