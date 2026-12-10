@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: renewalplan 0.5.0\n"
+"Project-Id-Version: renewalplan 0.5.1\n"
 "Language: es_ES\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -330,3 +330,12 @@ msgstr "¿Quitar la marca de revisión de todos los ordenadores?"
 
 msgid "Clear all marks"
 msgstr "Quitar todas las marcas"
+
+msgid "Edit table"
+msgstr "Editar tabla"
+
+msgid "Finish editing"
+msgstr "Terminar edición"
+
+msgid "Tick the computers to review; each change is saved at once."
+msgstr "Marca los ordenadores que hay que revisar; cada cambio se guarda al momento."

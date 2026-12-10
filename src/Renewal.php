@@ -142,7 +142,7 @@ final class Renewal extends CommonGLPI
      *
      * @param array<string, mixed> $params
      *
-     * @return array{q: string, area: int, type: int, locations_id: int, status: string, year: int, review: bool, sort: string, order: string, page: int}
+     * @return array{q: string, area: int, type: int, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, order: string, page: int}
      */
     public static function getFilters(array $params): array
     {
@@ -160,6 +160,7 @@ final class Renewal extends CommonGLPI
             'status'       => array_key_exists($status, self::getStatusLabels()) ? $status : '',
             'year'         => max(0, $int('year')),
             'review'       => $int('review') === 1,
+            'edit'         => $int('edit') === 1,
             'sort'         => in_array($sort, self::SORTS, true) ? $sort : 'expiry',
             'order'        => $string('order') === 'desc' ? 'desc' : 'asc',
             'page'         => max(1, $int('page')),
@@ -250,7 +251,7 @@ final class Renewal extends CommonGLPI
     /**
      * Rows of the dashboard, with counters and pagination.
      *
-     * @param array{q: string, area: int, type: int, locations_id: int, status: string, year: int, review: bool, sort: string, order: string, page: int} $filters
+     * @param array{q: string, area: int, type: int, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, order: string, page: int} $filters
      *
      * @return array{rows: array<int, array<string, mixed>>, total: int, page: int, pages: int, counters: array<string, int>, years: array<int, int>, matrix: array<string, mixed>}
      */
@@ -585,13 +586,16 @@ final class Renewal extends CommonGLPI
     }
 
     /**
-     * @param array{q: string, area: int, type: int, locations_id: int, status: string, year: int, review: bool, sort: string, order: string, page: int} $filters
+     * @param array{q: string, area: int, type: int, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, order: string, page: int} $filters
      */
     public static function showDashboard(array $filters): void
     {
         $data = self::getDashboardData($filters);
 
-        $rows = array_map(self::prepareRowForDisplay(...), $data['rows']);
+        $rows = array_map(
+            static fn(array $row): array => self::prepareRowForDisplay($row, $filters['edit']),
+            $data['rows'],
+        );
 
         TemplateRenderer::getInstance()->display('@renewalplan/renewal.html.twig', self::getRowContext() + [
             'filters'          => $filters,
@@ -655,10 +659,11 @@ final class Renewal extends CommonGLPI
      * computer itself by updateField().
      *
      * @param array<string, mixed> $row
+     * @param bool                 $edit edit mode (read-only list otherwise)
      *
      * @return array<string, mixed>
      */
-    private static function prepareRowForDisplay(array $row): array
+    private static function prepareRowForDisplay(array $row, bool $edit): array
     {
         $row['buy_date_display'] = $row['buy_date'] !== null ? Html::convDate($row['buy_date']) : '';
         $row['expiry_display']   = $row['expiry'] !== null ? Html::convDate($row['expiry']) : '';
@@ -672,7 +677,8 @@ final class Renewal extends CommonGLPI
             );
         }
 
-        $row['can_edit'] = Computer::canUpdate() && Session::haveAccessToEntity($row['entities_id']);
+        $row['can_mark'] = $edit; // rows listed are already visible to the user
+        $row['can_edit'] = $edit && Computer::canUpdate() && Session::haveAccessToEntity($row['entities_id']);
         $row['can_edit_buy_date'] = $row['can_edit']
             && ($row['has_infocom'] ? Infocom::canUpdate() : Infocom::canCreate());
 
@@ -726,7 +732,8 @@ final class Renewal extends CommonGLPI
 
         return TemplateRenderer::getInstance()->render(
             '@renewalplan/renewal_row.html.twig',
-            self::getRowContext() + ['row' => self::prepareRowForDisplay($rows[0])],
+            // Only called after an inline edit, so the list is in edit mode
+            self::getRowContext() + ['row' => self::prepareRowForDisplay($rows[0], true)],
         );
     }
 
@@ -875,7 +882,7 @@ final class Renewal extends CommonGLPI
     /**
      * The filtered list (all pages) as a CSV file readable by Excel.
      *
-     * @param array{q: string, area: int, type: int, locations_id: int, status: string, year: int, review: bool, sort: string, order: string, page: int} $filters
+     * @param array{q: string, area: int, type: int, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, order: string, page: int} $filters
      */
     public static function getCsvResponse(array $filters): Response
     {

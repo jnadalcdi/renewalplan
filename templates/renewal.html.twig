@@ -225,6 +225,9 @@
                 <div class="col-12 col-md-4 col-xl-2 d-flex gap-2">
                     <input type="hidden" name="sort" value="{{ filters.sort }}">
                     <input type="hidden" name="order" value="{{ filters.order }}">
+                    {% if filters.edit %}
+                        <input type="hidden" name="edit" value="1">
+                    {% endif %}
                     <button type="submit" class="btn btn-primary flex-fill">
                         <i class="ti ti-filter"></i>
                         <span>{{ __('Filter', 'renewalplan') }}</span>
@@ -243,11 +246,24 @@
             <h3 class="card-title me-auto">
                 {{ _n('%d computer', '%d computers', total, 'renewalplan')|format(total) }}
             </h3>
+            {% if filters.edit %}
+                <a class="btn btn-sm btn-primary" href="{{ base_url }}?{{ filters|merge({'edit': 0})|url_encode }}">
+                    <i class="ti ti-check"></i>
+                    <span>{{ __('Finish editing', 'renewalplan') }}</span>
+                </a>
+            {% else %}
+                <a class="btn btn-sm btn-outline-primary" href="{{ base_url }}?{{ filters|merge({'edit': 1})|url_encode }}">
+                    <i class="ti ti-pencil"></i>
+                    <span>{{ __('Edit table', 'renewalplan') }}</span>
+                </a>
+            {% endif %}
             {% if review_count > 0 %}
                 <a class="btn btn-sm btn-outline-secondary" href="{{ base_url }}?{{ filters|merge({'review': 1, 'page': 1})|url_encode }}">
                     <i class="ti ti-flag"></i>
                     <span>{{ _n('%d marked for review', '%d marked for review', review_count, 'renewalplan')|format(review_count) }}</span>
                 </a>
+            {% endif %}
+            {% if review_count > 0 and filters.edit %}
                 <button type="button" class="btn btn-sm btn-outline-danger" data-renewalplan-clear-reviews="{{ update_url }}"
                         data-renewalplan-error="{{ __('The change could not be saved.', 'renewalplan') }}"
                         data-renewalplan-confirm-text="{{ __('Remove the review mark from all computers?', 'renewalplan') }}">
@@ -260,10 +276,14 @@
             {% endfor %}
         </div>
 
-        {% if can_edit_any and rows is not empty %}
-            <div class="card-body py-2 small text-muted border-bottom">
+        {% if filters.edit and rows is not empty %}
+            <div class="card-body py-2 small text-muted border-bottom bg-primary-lt">
                 <i class="ti ti-pencil me-1"></i>
-                {{ __('Area of use, type, location, user and purchase date can be changed directly in the list; each change is saved at once.', 'renewalplan') }}
+                {% if can_edit_any %}
+                    {{ __('Area of use, type, location, user and purchase date can be changed directly in the list; each change is saved at once.', 'renewalplan') }}
+                {% else %}
+                    {{ __('Tick the computers to review; each change is saved at once.', 'renewalplan') }}
+                {% endif %}
                 <span class="d-none" data-renewalplan-stale>
                     {{ __('Counters and summary are updated when the page is reloaded.', 'renewalplan') }}
                     <a href="#" data-renewalplan-reload>{{ __('Reload', 'renewalplan') }}</a>
