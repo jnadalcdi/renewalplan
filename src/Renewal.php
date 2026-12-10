@@ -44,6 +44,7 @@ use Infocom;
 use Location;
 use RuntimeException;
 use Session;
+use User;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -440,6 +441,7 @@ final class Renewal extends CommonGLPI
                 'glpi_computers.serial',
                 'glpi_computers.otherserial',
                 'glpi_computers.users_id',
+                'glpi_computers.locations_id',
                 'glpi_computers.states_id',
                 'glpi_computers.entities_id',
                 'glpi_infocoms.id AS infocoms_id',
@@ -507,6 +509,8 @@ final class Renewal extends CommonGLPI
                 'state'         => (string) ($data['state'] ?? ''),
                 'excluded'      => in_array((int) $data['states_id'], $excluded_states, true),
                 'entities_id'   => (int) $data['entities_id'],
+                'users_id'      => (int) $data['users_id'],
+                'locations_id'  => (int) $data['locations_id'],
                 'has_infocom'   => !empty($data['infocoms_id']),
                 'user'          => $user,
                 'area_id'       => $area_id,
@@ -652,6 +656,29 @@ final class Renewal extends CommonGLPI
         $row['can_edit_buy_date'] = $row['can_edit']
             && ($row['has_infocom'] ? Infocom::canUpdate() : Infocom::canCreate());
 
+        // Searchable GLPI dropdowns (select2 + AJAX), as in the computer form
+        if ($row['can_edit']) {
+            $row['user_select'] = User::dropdown([
+                'name'          => 'users_id',
+                'value'         => $row['users_id'],
+                'entity'        => $row['entities_id'],
+                'right'         => 'all',
+                'comments'      => false,
+                'width'         => '100%',
+                'display'       => false,
+                'specific_tags' => ['data-renewalplan-field' => 'user'],
+            ]);
+            $row['location_select'] = Location::dropdown([
+                'name'          => 'locations_id',
+                'value'         => $row['locations_id'],
+                'entity'        => $row['entities_id'],
+                'comments'      => false,
+                'width'         => '100%',
+                'display'       => false,
+                'specific_tags' => ['data-renewalplan-field' => 'location'],
+            ]);
+        }
+
         return $row;
     }
 
@@ -684,8 +711,8 @@ final class Renewal extends CommonGLPI
     }
 
     /**
-     * Inline edit of the dashboard: change the area of use, the computer type
-     * or the purchase date of a computer.
+     * Inline edit of the dashboard: change the area of use, type, user,
+     * location or purchase date of a computer.
      *
      * @return string|null error message, null on success
      */
@@ -714,18 +741,26 @@ final class Renewal extends CommonGLPI
                 return ComputerArea::setAreaForComputer($computers_id, $areas_id) ? null : $failed;
 
             case 'type':
-                $types_id = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
-                if ($types_id === false || ($types_id > 0 && !(new ComputerType())->getFromDB($types_id))) {
+            case 'user':
+            case 'location':
+                // Foreign key of the computer and class of the linked item
+                [$fk, $class] = match ($field) {
+                    'type'     => ['computertypes_id', ComputerType::class],
+                    'user'     => ['users_id', User::class],
+                    'location' => ['locations_id', Location::class],
+                };
+                $linked_id = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+                if ($linked_id === false || ($linked_id > 0 && !(new $class())->getFromDB($linked_id))) {
                     return $invalid;
                 }
-                if ((int) $computer->fields['computertypes_id'] === $types_id) {
+                if ((int) $computer->fields[$fk] === $linked_id) {
                     return null;
                 }
 
                 return $computer->update([
-                    'id'               => $computers_id,
-                    'computertypes_id' => $types_id,
-                    '_no_message'      => true,
+                    'id'          => $computers_id,
+                    $fk           => $linked_id,
+                    '_no_message' => true,
                 ]) ? null : $failed;
 
             case 'buy_date':

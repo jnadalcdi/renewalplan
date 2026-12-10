@@ -35,6 +35,7 @@ document.addEventListener('change', (event) => {
             for (const option of field.options) {
                 option.selected = option.defaultSelected;
             }
+            $(field).trigger('change.select2'); // refresh GLPI searchable dropdowns only
         } else {
             field.value = field.defaultValue;
         }
@@ -84,9 +85,8 @@ document.addEventListener('change', (event) => {
             if (!response.html) {
                 row.remove(); // no longer in the plan
             } else {
-                const tbody = document.createElement('tbody');
-                tbody.innerHTML = response.html;
-                row.replaceWith(tbody.querySelector('tr'));
+                // jQuery runs the scripts of the row (GLPI dropdowns of user and location)
+                $(row).replaceWith(response.html);
             }
             document.querySelectorAll('[data-renewalplan-stale]').forEach((el) => el.classList.remove('d-none'));
         }).fail((xhr) => {
@@ -98,12 +98,12 @@ document.addEventListener('change', (event) => {
 
     const isField = (el) => el instanceof HTMLElement && el.dataset.renewalplanField !== undefined;
 
-    // Selects: save on change. Dates: browsers fire "change" while the year
-    // is being typed (0002, 0020...), so save when leaving the field or on Enter.
-    document.addEventListener('change', (event) => {
-        if (isField(event.target) && event.target.type !== 'date') {
-            save(event.target);
-        }
+    // Selects: save on change. jQuery delegation, because GLPI searchable
+    // dropdowns (select2) notify changes with jQuery events only.
+    // Dates: browsers fire "change" while the year is being typed (0002,
+    // 0020...), so save when leaving the field or on Enter.
+    $(document).on('change', 'select[data-renewalplan-field]', (event) => {
+        save(event.currentTarget);
     });
     document.addEventListener('focusout', (event) => {
         if (isField(event.target) && event.target.type === 'date') {

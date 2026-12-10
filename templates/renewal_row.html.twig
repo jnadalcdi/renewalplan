@@ -58,8 +58,20 @@
             {{ row.type }}
         {% endif %}
     </td>
-    <td>{{ row.location }}</td>
-    <td>{{ row.user }}</td>
+    <td style="min-width: 12rem">
+        {% if row.can_edit %}
+            {{ row.location_select|raw }}
+        {% else %}
+            {{ row.location }}
+        {% endif %}
+    </td>
+    <td style="min-width: 12rem">
+        {% if row.can_edit %}
+            {{ row.user_select|raw }}
+        {% else %}
+            {{ row.user }}
+        {% endif %}
+    </td>
     <td>{{ row.serial }}</td>
     <td>{{ row.otherserial }}</td>
     <td class="text-nowrap">
