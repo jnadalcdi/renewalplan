@@ -142,7 +142,7 @@ final class Renewal extends CommonGLPI
      *
      * @param array<string, mixed> $params
      *
-     * @return array{q: string, area: int, type: int, locations_id: int, status: string, year: int, sort: string, order: string, page: int}
+     * @return array{q: string, area: int, type: int, locations_id: int, status: string, year: int, review: bool, sort: string, order: string, page: int}
      */
     public static function getFilters(array $params): array
     {
@@ -159,6 +159,7 @@ final class Renewal extends CommonGLPI
             'locations_id' => max(0, $int('locations_id')),
             'status'       => array_key_exists($status, self::getStatusLabels()) ? $status : '',
             'year'         => max(0, $int('year')),
+            'review'       => $int('review') === 1,
             'sort'         => in_array($sort, self::SORTS, true) ? $sort : 'expiry',
             'order'        => $string('order') === 'desc' ? 'desc' : 'asc',
             'page'         => max(1, $int('page')),
@@ -249,7 +250,7 @@ final class Renewal extends CommonGLPI
     /**
      * Rows of the dashboard, with counters and pagination.
      *
-     * @param array{q: string, area: int, type: int, locations_id: int, status: string, year: int, sort: string, order: string, page: int} $filters
+     * @param array{q: string, area: int, type: int, locations_id: int, status: string, year: int, review: bool, sort: string, order: string, page: int} $filters
      *
      * @return array{rows: array<int, array<string, mixed>>, total: int, page: int, pages: int, counters: array<string, int>, years: array<int, int>, matrix: array<string, mixed>}
      */
@@ -264,7 +265,8 @@ final class Renewal extends CommonGLPI
         $rows = array_values(array_filter(
             $rows,
             static fn(array $row): bool => self::matchesId($row['area_id'], $filters['area'])
-                && self::matchesId($row['type_id'], $filters['type']),
+                && self::matchesId($row['type_id'], $filters['type'])
+                && (!$filters['review'] || $row['review']),
         ));
 
         // Counters and year list reflect all filters except status and year,
@@ -413,6 +415,7 @@ final class Renewal extends CommonGLPI
 
         $links = ComputerArea::getTable();
         $areas = Area::getTable();
+        $marks = ReviewMark::getTable();
         $fk    = Area::getForeignKeyField();
 
         // List of AND groups: avoids key collisions between criteria sets.
@@ -456,6 +459,9 @@ final class Renewal extends CommonGLPI
                 "$areas.id AS area_id",
                 "$areas.name AS area",
                 "$areas.renewal_years AS area_years",
+                "$marks.id AS review_id",
+                "$marks.users_id AS review_users_id",
+                "$marks.date_creation AS review_date",
             ],
             'FROM'      => 'glpi_computers',
             'LEFT JOIN' => [
@@ -470,6 +476,7 @@ final class Renewal extends CommonGLPI
                 'glpi_computertypes' => ['ON' => ['glpi_computertypes' => 'id', 'glpi_computers' => 'computertypes_id']],
                 $links               => ['ON' => [$links => 'computers_id', 'glpi_computers' => 'id']],
                 $areas               => ['ON' => [$areas => 'id', $links => $fk]],
+                $marks               => ['ON' => [$marks => 'computers_id', 'glpi_computers' => 'id']],
             ],
             'WHERE'     => $where,
         ]);
@@ -524,6 +531,9 @@ final class Renewal extends CommonGLPI
                 'status'        => $computed['status'],
                 'months_left'   => $computed['months_left'],
                 'remaining'     => self::formatRemaining($computed['months_left'], $computed['status']),
+                'review'        => !empty($data['review_id']),
+                'review_by'     => (int) ($data['review_users_id'] ?? 0),
+                'review_date'   => $data['review_date'] !== null ? (string) $data['review_date'] : null,
                 'missing'       => self::describeMissing($area_id > 0, !empty($data['buy_date'])),
             ];
         }
@@ -575,7 +585,7 @@ final class Renewal extends CommonGLPI
     }
 
     /**
-     * @param array{q: string, area: int, type: int, locations_id: int, status: string, year: int, sort: string, order: string, page: int} $filters
+     * @param array{q: string, area: int, type: int, locations_id: int, status: string, year: int, review: bool, sort: string, order: string, page: int} $filters
      */
     public static function showDashboard(array $filters): void
     {
@@ -609,6 +619,7 @@ final class Renewal extends CommonGLPI
             'can_mass_assign'  => Computer::canUpdate(),
             'computers_url'    => Computer::getSearchURL(),
             'update_url'       => self::getUpdateURL(),
+            'review_count'     => ReviewMark::countVisible(),
             'can_edit_any'     => Computer::canUpdate(),
         ]);
     }
@@ -651,6 +662,15 @@ final class Renewal extends CommonGLPI
     {
         $row['buy_date_display'] = $row['buy_date'] !== null ? Html::convDate($row['buy_date']) : '';
         $row['expiry_display']   = $row['expiry'] !== null ? Html::convDate($row['expiry']) : '';
+
+        $row['review_title'] = '';
+        if ($row['review']) {
+            $row['review_title'] = sprintf(
+                __('Marked for review by %1$s on %2$s', 'renewalplan'),
+                $row['review_by'] > 0 ? User::getFriendlyNameById($row['review_by']) : '?',
+                $row['review_date'] !== null ? Html::convDateTime($row['review_date']) : '?',
+            );
+        }
 
         $row['can_edit'] = Computer::canUpdate() && Session::haveAccessToEntity($row['entities_id']);
         $row['can_edit_buy_date'] = $row['can_edit']
@@ -712,7 +732,7 @@ final class Renewal extends CommonGLPI
 
     /**
      * Inline edit of the dashboard: change the area of use, type, user,
-     * location or purchase date of a computer.
+     * location or purchase date of a computer, or its "to review" mark.
      *
      * @return string|null error message, null on success
      */
@@ -721,6 +741,18 @@ final class Renewal extends CommonGLPI
         $denied  = __('You are not allowed to edit this computer.', 'renewalplan');
         $invalid = __('Invalid value.', 'renewalplan');
         $failed  = __('The change could not be saved.', 'renewalplan');
+
+        // "To review" mark: plugin data, only needs to see the computer
+        if ($field === 'review') {
+            if (!ReviewMark::canMark($computers_id)) {
+                return $denied;
+            }
+            if (!in_array($value, ['0', '1'], true)) {
+                return $invalid;
+            }
+
+            return ReviewMark::setForComputer($computers_id, $value === '1') ? null : $failed;
+        }
 
         $computer = new Computer();
         if ($computers_id <= 0 || !$computer->can($computers_id, UPDATE)) {
@@ -843,7 +875,7 @@ final class Renewal extends CommonGLPI
     /**
      * The filtered list (all pages) as a CSV file readable by Excel.
      *
-     * @param array{q: string, area: int, type: int, locations_id: int, status: string, year: int, sort: string, order: string, page: int} $filters
+     * @param array{q: string, area: int, type: int, locations_id: int, status: string, year: int, review: bool, sort: string, order: string, page: int} $filters
      */
     public static function getCsvResponse(array $filters): Response
     {
@@ -873,6 +905,7 @@ final class Renewal extends CommonGLPI
             __('Renewal date', 'renewalplan'),
             __('Remaining', 'renewalplan'),
             __('Missing data', 'renewalplan'),
+            __('To review', 'renewalplan'),
         ]);
         foreach ($data['rows'] as $row) {
             $line([
@@ -890,6 +923,7 @@ final class Renewal extends CommonGLPI
                 $row['expiry'] ?? '',
                 $row['remaining'],
                 $row['missing'],
+                $row['review'] ? __('Yes') : '',
             ]);
         }
 

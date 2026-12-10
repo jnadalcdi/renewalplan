@@ -32,9 +32,11 @@
  */
 
 use GlpiPlugin\Renewalplan\Renewal;
+use GlpiPlugin\Renewalplan\ReviewMark;
 use Symfony\Component\HttpFoundation\JsonResponse;
 
-// Inline edit of the renewal plan list (area of use, type, purchase date).
+// Inline edit of the renewal plan list (area, type, location, user,
+// purchase date, "to review" mark) and removal of all review marks.
 // POST only; GLPI checks the CSRF token sent in the X-Glpi-Csrf-Token header.
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     return new JsonResponse(['error' => 'Method not allowed'], 405, ['Allow' => 'POST']);
@@ -42,6 +44,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
 
 if (!Renewal::canView()) {
     throw new Glpi\Exception\Http\AccessDeniedHttpException();
+}
+
+// End of a review: remove every mark the user can see
+if (($_POST['action'] ?? '') === 'clear_reviews') {
+    return ReviewMark::clearVisible()
+        ? new JsonResponse(['ok' => true])
+        : new JsonResponse(['error' => __('The change could not be saved.', 'renewalplan')], 500);
 }
 
 $computers_id = filter_var($_POST['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);

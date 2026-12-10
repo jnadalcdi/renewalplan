@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: renewalplan 0.4.1\n"
+"Project-Id-Version: renewalplan 0.5.0\n"
 "Language: es_ES\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -303,3 +303,30 @@ msgstr "Los contadores y el resumen se actualizan al recargar la página."
 
 msgid "Reload"
 msgstr "Recargar"
+
+msgid "Review mark"
+msgid_plural "Review marks"
+msgstr[0] "Marca de revisión"
+msgstr[1] "Marcas de revisión"
+
+#, php-format
+msgid "Marked for review by %1$s on %2$s"
+msgstr "Marcado para revisar por %1$s el %2$s"
+
+msgid "To review"
+msgstr "Para revisar"
+
+msgid "Only marked for review"
+msgstr "Solo marcados para revisar"
+
+#, php-format
+msgid "%d marked for review"
+msgid_plural "%d marked for review"
+msgstr[0] "%d marcado para revisar"
+msgstr[1] "%d marcados para revisar"
+
+msgid "Remove the review mark from all computers?"
+msgstr "¿Quitar la marca de revisión de todos los ordenadores?"
+
+msgid "Clear all marks"
+msgstr "Quitar todas las marcas"

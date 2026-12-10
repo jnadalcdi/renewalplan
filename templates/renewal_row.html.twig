@@ -11,6 +11,10 @@
 
 {% set color = status_colors[row.status] %}
 <tr class="table-{{ color }}" data-renewalplan-id="{{ row.id }}">
+    <td class="text-center" {% if row.review_title %}title="{{ row.review_title }}"{% endif %}>
+        <input type="checkbox" class="form-check-input m-0" data-renewalplan-field="review"
+               {{ row.review ? 'checked' }} aria-label="{{ __('To review', 'renewalplan') }} – {{ row.name }}">
+    </td>
     <td class="text-nowrap">
         <span class="badge bg-{{ color }} text-{{ color }}-fg">
             <i class="{{ status_icons[row.status] }}"></i>

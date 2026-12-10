@@ -30,8 +30,24 @@ document.addEventListener('change', (event) => {
     };
 
     // Back to the value the field had when the row was rendered
-    const revert = (field) => {
+    const isCheckbox = (field) => field instanceof HTMLInputElement && field.type === 'checkbox';
+
+    const valueOf = (field) => (isCheckbox(field) ? (field.checked ? '1' : '0') : field.value);
+
+    const isUnchanged = (field) => {
+        if (isCheckbox(field)) {
+            return field.checked === field.defaultChecked;
+        }
         if (field instanceof HTMLSelectElement) {
+            return field.value === [...field.options].find((option) => option.defaultSelected)?.value;
+        }
+        return field.value === field.defaultValue;
+    };
+
+    const revert = (field) => {
+        if (isCheckbox(field)) {
+            field.checked = field.defaultChecked;
+        } else if (field instanceof HTMLSelectElement) {
             for (const option of field.options) {
                 option.selected = option.defaultSelected;
             }
@@ -60,10 +76,8 @@ document.addEventListener('change', (event) => {
         if (!row || !table || row.dataset.renewalplanBusy) {
             return;
         }
-        if (field.value === (field instanceof HTMLSelectElement
-            ? [...field.options].find((option) => option.defaultSelected)?.value
-            : field.defaultValue)) {
-            return; // unchanged
+        if (isUnchanged(field)) {
+            return;
         }
         if (field.type === 'date' && !field.validity.valid) {
             revert(field); // incomplete or out of range date
@@ -79,7 +93,7 @@ document.addEventListener('change', (event) => {
             data: {
                 id: row.dataset.renewalplanId,
                 field: field.dataset.renewalplanField,
-                value: field.value,
+                value: valueOf(field),
             },
         }).done((response) => {
             if (!response.html) {
@@ -102,8 +116,28 @@ document.addEventListener('change', (event) => {
     // dropdowns (select2) notify changes with jQuery events only.
     // Dates: browsers fire "change" while the year is being typed (0002,
     // 0020...), so save when leaving the field or on Enter.
-    $(document).on('change', 'select[data-renewalplan-field]', (event) => {
+    $(document).on('change', 'select[data-renewalplan-field], input[type="checkbox"][data-renewalplan-field]', (event) => {
         save(event.currentTarget);
+    });
+
+    // End of a review: remove every mark, then reload counters and list
+    $(document).on('click', '[data-renewalplan-clear-reviews]', (event) => {
+        const button = event.currentTarget;
+        if (!window.confirm(button.dataset.renewalplanConfirmText)) {
+            return;
+        }
+        button.disabled = true;
+        $.ajax({
+            url: button.dataset.renewalplanClearReviews,
+            type: 'POST',
+            dataType: 'json',
+            data: {action: 'clear_reviews'},
+        }).done(() => {
+            window.location.reload();
+        }).fail((xhr) => {
+            button.disabled = false;
+            showError(xhr.responseJSON?.error || button.dataset.renewalplanError);
+        });
     });
     document.addEventListener('focusout', (event) => {
         if (isField(event.target) && event.target.type === 'date') {
