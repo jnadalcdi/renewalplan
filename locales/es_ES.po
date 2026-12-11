@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: renewalplan 0.5.2\n"
+"Project-Id-Version: renewalplan 0.6.0\n"
 "Language: es_ES\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -342,3 +342,19 @@ msgstr "Marca los ordenadores que hay que revisar; cada cambio se guarda al mome
 
 msgid "Rows per page"
 msgstr "Líneas por página"
+
+msgid "Landscape"
+msgstr "Apaisado"
+
+msgid "Portrait"
+msgstr "Vertical"
+
+#, php-format
+msgid "Printed on %s"
+msgstr "Impreso el %s"
+
+msgid "Filters"
+msgstr "Filtros"
+
+msgid "Print (PDF)"
+msgstr "Imprimir (PDF)"

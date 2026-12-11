@@ -38,6 +38,8 @@ use Computer;
 use ComputerType;
 use DateTimeImmutable;
 use DbUtils;
+use Dropdown;
+use GLPIPDF;
 use Glpi\Application\View\TemplateRenderer;
 use Html;
 use Infocom;
@@ -67,6 +69,10 @@ final class Renewal extends CommonGLPI
     /** Default and allowed numbers of rows per page of the list. */
     public const PAGE_SIZE  = 50;
     public const PAGE_SIZES = [25, 50, 100, 200, 500];
+
+    /** PDF export: paper sizes and orientations offered (GLPIPDF / TCPDF codes). */
+    public const PDF_FORMATS      = ['A4', 'A3'];
+    public const PDF_ORIENTATIONS = ['L', 'P'];
 
     /** Session key remembering the rows per page chosen by the user. */
     private const SESSION_PAGE_SIZE = 'plugin_renewalplan_page_size';
@@ -167,20 +173,36 @@ final class Renewal extends CommonGLPI
      *
      * @param array<string, mixed> $params
      *
-     * @return array{q: string, area: int, type: int, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, order: string, page: int, limit: int}
+     * @return array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, order: string, page: int, limit: int}
      */
     public static function getFilters(array $params): array
     {
         $string = static fn(string $key): string => is_string($params[$key] ?? null) ? trim($params[$key]) : '';
         $int    = static fn(string $key): int => is_scalar($params[$key] ?? null) ? (int) $params[$key] : 0;
 
+        // Several areas / types: area[]=1&area[]=-1 (a single value is also accepted)
+        $ids = static function (string $key) use ($params): array {
+            $values = $params[$key] ?? [];
+            $values = is_array($values) ? $values : [$values];
+            $ids    = [];
+            foreach ($values as $value) {
+                $id = is_scalar($value) ? (int) $value : 0;
+                if ($id > 0 || $id === -1) { // -1 = without area / type
+                    $ids[$id] = $id;
+                }
+            }
+            sort($ids);
+
+            return array_values($ids);
+        };
+
         $status = $string('status');
         $sort   = $string('sort');
 
         return [
             'q'            => mb_substr($string('q'), 0, 100),
-            'area'         => max(self::AREA_NONE, $int('area')),
-            'type'         => max(self::TYPE_NONE, $int('type')),
+            'area'         => $ids('area'),
+            'type'         => $ids('type'),
             'locations_id' => max(0, $int('locations_id')),
             'status'       => array_key_exists($status, self::getStatusLabels()) ? $status : '',
             'year'         => max(0, $int('year')),
@@ -277,7 +299,7 @@ final class Renewal extends CommonGLPI
     /**
      * Rows of the dashboard, with counters and pagination.
      *
-     * @param array{q: string, area: int, type: int, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, order: string, page: int, limit: int} $filters
+     * @param array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, order: string, page: int, limit: int} $filters
      *
      * @return array{rows: array<int, array<string, mixed>>, total: int, page: int, pages: int, counters: array<string, int>, years: array<int, int>, matrix: array<string, mixed>}
      */
@@ -336,15 +358,13 @@ final class Renewal extends CommonGLPI
     }
 
     /**
-     * Area / type filter: 0 = all, -1 = none (id 0), else exact id.
+     * Area / type filter: empty = all; -1 in the list matches "none" (id 0).
+     *
+     * @param array<int, int> $filter
      */
-    private static function matchesId(int $id, int $filter): bool
+    private static function matchesId(int $id, array $filter): bool
     {
-        return match (true) {
-            $filter === 0 => true,
-            $filter < 0   => $id === 0,
-            default       => $id === $filter,
-        };
+        return $filter === [] || in_array($id === 0 ? -1 : $id, $filter, true);
     }
 
     /**
@@ -612,7 +632,7 @@ final class Renewal extends CommonGLPI
     }
 
     /**
-     * @param array{q: string, area: int, type: int, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, order: string, page: int, limit: int} $filters
+     * @param array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, order: string, page: int, limit: int} $filters
      */
     public static function showDashboard(array $filters): void
     {
@@ -642,6 +662,7 @@ final class Renewal extends CommonGLPI
             'warning_months'   => (int) Config::getValues()['warning_months'],
             'page'             => $data['page'],
             'page_sizes'       => self::PAGE_SIZES,
+            'pdf_options'      => self::getPdfOptions(),
             'pages'            => $data['pages'],
             'base_url'         => self::getSearchURL(),
             'can_config'       => Session::haveRight('config', UPDATE),
@@ -909,7 +930,7 @@ final class Renewal extends CommonGLPI
     /**
      * The filtered list (all pages) as a CSV file readable by Excel.
      *
-     * @param array{q: string, area: int, type: int, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, order: string, page: int, limit: int} $filters
+     * @param array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, order: string, page: int, limit: int} $filters
      */
     public static function getCsvResponse(array $filters): Response
     {
@@ -970,6 +991,186 @@ final class Renewal extends CommonGLPI
             'Content-Disposition' => 'attachment; filename="renewal-plan-' . date('Y-m-d') . '.csv"',
             'Cache-Control'       => 'no-store',
         ]);
+    }
+
+    /**
+     * PDF variants offered in the list header: every paper size, landscape first.
+     *
+     * @return array<int, array{format: string, orientation: string, label: string, icon: string}>
+     */
+    public static function getPdfOptions(): array
+    {
+        $options = [];
+        foreach (self::PDF_FORMATS as $format) {
+            foreach (self::PDF_ORIENTATIONS as $orientation) {
+                $options[] = [
+                    'format'      => $format,
+                    'orientation' => $orientation,
+                    'label'       => sprintf(
+                        '%s – %s',
+                        $format,
+                        $orientation === 'L' ? __('Landscape', 'renewalplan') : __('Portrait', 'renewalplan'),
+                    ),
+                    'icon'        => $orientation === 'L' ? 'ti ti-rectangle' : 'ti ti-rectangle-vertical',
+                ];
+            }
+        }
+
+        return $options;
+    }
+
+    /**
+     * The filtered list (all pages) as a PDF to print, with GLPI's PDF engine
+     * (GLPIPDF / TCPDF, user's PDF font preference). Opened in the browser.
+     *
+     * @param array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, order: string, page: int, limit: int} $filters
+     */
+    public static function getPdfResponse(array $filters, string $orientation, string $format): Response
+    {
+        $orientation = in_array($orientation, self::PDF_ORIENTATIONS, true) ? $orientation : 'L';
+        $format      = in_array($format, self::PDF_FORMATS, true) ? $format : 'A4';
+
+        $data   = self::getDashboardData($filters, false);
+        $labels = self::getStatusLabels();
+        $title  = __('Computer renewal plan', 'renewalplan');
+
+        // Light background of each status, as in the list
+        $backgrounds = [
+            self::STATUS_EXPIRED => '#f8d7da',
+            self::STATUS_SOON    => '#fff3cd',
+            self::STATUS_OK      => '#d1e7dd',
+            self::STATUS_NODATA  => '#e9ecef',
+        ];
+
+        // Column => width (%); same columns on every size, smaller font in portrait
+        $columns = [
+            [__('Status', 'renewalplan'), 8],
+            [__('Name'), 11],
+            [Area::getTypeName(1), 9],
+            [ComputerType::getTypeName(1), 8],
+            [Location::getTypeName(1), 12],
+            [__('User'), 11],
+            [__('Serial number'), 9],
+            [__('Inventory number'), 7],
+            [__('Date of purchase'), 7],
+            [__('Renewal date', 'renewalplan'), 7],
+            [__('Remaining', 'renewalplan'), 8],
+            [__('To review', 'renewalplan'), 3],
+        ];
+
+        $counters = [];
+        foreach ($labels as $status => $label) {
+            $counters[] = sprintf('%s: %d', $label, $data['counters'][$status]);
+        }
+        $summary = [
+            sprintf(__('Printed on %s', 'renewalplan'), Html::convDateTime(date('Y-m-d H:i:s'))),
+            sprintf(_n('%d computer', '%d computers', $data['total'], 'renewalplan'), $data['total']),
+            implode(' · ', $counters),
+        ];
+        $filter_text = self::describeFilters($filters);
+
+        $html = '<p>' . htmlescape(implode(' — ', $summary)) . '</p>';
+        if ($filter_text !== '') {
+            $html .= '<p><b>' . htmlescape(__('Filters', 'renewalplan')) . ':</b> ' . htmlescape($filter_text) . '</p>';
+        }
+
+        $html .= '<table border="1" cellpadding="2"><thead><tr style="background-color:#dee2e6;font-weight:bold;">';
+        foreach ($columns as [$label, $width]) {
+            $html .= '<th width="' . $width . '%">' . htmlescape($label) . '</th>';
+        }
+        $html .= '</tr></thead><tbody>';
+
+        foreach ($data['rows'] as $row) {
+            $cells = [
+                $labels[$row['status']] . ($row['missing'] !== '' ? ' (' . $row['missing'] . ')' : ''),
+                $row['name'] !== '' ? $row['name'] : '(' . $row['id'] . ')',
+                $row['area'] . ($row['renewal_years'] ? ' (' . $row['renewal_years'] . ($row['years_source'] === 'exception' ? '*' : '') . ')' : ''),
+                $row['type'],
+                $row['location'],
+                $row['user'],
+                $row['serial'],
+                $row['otherserial'],
+                $row['buy_date'] !== null ? Html::convDate($row['buy_date']) : '',
+                $row['expiry'] !== null ? Html::convDate($row['expiry']) : '',
+                $row['remaining'],
+                $row['review'] ? __('Yes') : '',
+            ];
+            $html .= '<tr style="background-color:' . $backgrounds[$row['status']] . ';">';
+            foreach ($cells as $i => $cell) {
+                $html .= '<td width="' . $columns[$i][1] . '%">' . htmlescape((string) $cell) . '</td>';
+            }
+            $html .= '</tr>';
+        }
+        $html .= '</tbody></table>';
+
+        $pdf = new GLPIPDF(
+            [
+                'orientation' => $orientation,
+                'format'      => $format,
+                'font_size'   => match (true) {
+                    $format === 'A3'   => 8,
+                    $orientation === 'L' => 7,
+                    default            => 6,
+                },
+                'font'        => $_SESSION['glpipdffont'] ?? 'helvetica',
+            ],
+            $data['total'],
+            $title,
+        );
+        $pdf->writeHTML($html, true, false, true);
+
+        $filename = sprintf('renewal-plan-%s-%s.pdf', date('Y-m-d'), strtolower($format . $orientation));
+
+        return new Response($pdf->Output($filename, 'S'), 200, [
+            'Content-Type'        => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . $filename . '"',
+            'Cache-Control'       => 'no-store',
+        ]);
+    }
+
+    /**
+     * Active filters in words, printed at the top of the PDF.
+     *
+     * @param array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, status: string, year: int, review: bool} $filters
+     */
+    private static function describeFilters(array $filters): string
+    {
+        $parts = [];
+        if ($filters['q'] !== '') {
+            $parts[] = sprintf('%s: "%s"', __('Search'), $filters['q']);
+        }
+
+        $names = static function (array $ids, array $list, string $none): string {
+            return implode(', ', array_map(
+                static fn(int $id): string => $id === -1 ? $none : ($list[$id] ?? (string) $id),
+                $ids,
+            ));
+        };
+        if ($filters['area'] !== []) {
+            $areas   = array_map(static fn(array $area): string => $area['name'], Area::getList());
+            $parts[] = Area::getTypeName(1) . ': ' . $names($filters['area'], $areas, __('Without area', 'renewalplan'));
+        }
+        if ($filters['type'] !== []) {
+            $types = [];
+            foreach ((new ComputerType())->find(['id' => array_values(array_filter($filters['type'], static fn(int $id): bool => $id > 0)) ?: [0]]) as $type) {
+                $types[(int) $type['id']] = (string) $type['name'];
+            }
+            $parts[] = ComputerType::getTypeName(1) . ': ' . $names($filters['type'], $types, __('Without type', 'renewalplan'));
+        }
+        if ($filters['locations_id'] > 0) {
+            $parts[] = Location::getTypeName(1) . ': ' . Dropdown::getDropdownName(Location::getTable(), $filters['locations_id']);
+        }
+        if ($filters['status'] !== '') {
+            $parts[] = __('Status', 'renewalplan') . ': ' . self::getStatusLabels()[$filters['status']];
+        }
+        if ($filters['year'] > 0) {
+            $parts[] = __('Renewal year', 'renewalplan') . ': ' . $filters['year'];
+        }
+        if ($filters['review']) {
+            $parts[] = __('Only marked for review', 'renewalplan');
+        }
+
+        return implode(' · ', $parts);
     }
 
     /**

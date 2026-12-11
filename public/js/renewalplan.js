@@ -158,3 +158,17 @@ document.addEventListener('change', (event) => {
         }
     });
 })();
+
+// Renewal plan filters: several areas / types, with GLPI's select2 when available
+$(() => {
+    if (typeof $.fn.select2 !== 'function') {
+        return; // native multiple select still works
+    }
+    $('select[data-renewalplan-multi]').each((index, select) => {
+        $(select).select2({
+            width: '100%',
+            closeOnSelect: false,
+            placeholder: select.dataset.placeholder || '',
+        });
+    });
+});

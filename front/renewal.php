@@ -44,6 +44,14 @@ if (($_GET['export'] ?? '') === 'csv') {
     return Renewal::getCsvResponse($filters);
 }
 
+if (($_GET['export'] ?? '') === 'pdf') {
+    return Renewal::getPdfResponse(
+        $filters,
+        is_string($_GET['orientation'] ?? null) ? $_GET['orientation'] : 'L',
+        is_string($_GET['format'] ?? null) ? $_GET['format'] : 'A4',
+    );
+}
+
 Html::header(Renewal::getTypeName(), '', 'assets', Renewal::class);
 Renewal::showDashboard($filters);
 Html::footer();

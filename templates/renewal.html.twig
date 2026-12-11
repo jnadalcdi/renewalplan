@@ -29,6 +29,22 @@
             <i class="ti ti-file-spreadsheet"></i>
             <span>{{ __('Export to Excel (CSV)', 'renewalplan') }}</span>
         </a>
+        <div class="dropdown">
+            <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                <i class="ti ti-file-type-pdf"></i>
+                <span>{{ __('Print (PDF)', 'renewalplan') }}</span>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+                {% for option in pdf_options %}
+                    <li>
+                        <a class="dropdown-item" target="_blank" rel="noopener"
+                           href="{{ base_url }}?{{ filters|merge({'export': 'pdf', 'format': option.format, 'orientation': option.orientation})|url_encode }}">
+                            <i class="{{ option.icon }} me-2"></i>{{ option.label }}
+                        </a>
+                    </li>
+                {% endfor %}
+            </ul>
+        </div>
         {% if can_config %}
             <a class="btn btn-outline-secondary" href="{{ config_url }}">
                 <i class="ti ti-settings"></i>
@@ -79,8 +95,6 @@
 
     {# Summary: computers per area of use (rows) and computer type (columns) #}
     {% if matrix.total > 0 %}
-        {% set active_area = filters.area %}
-        {% set active_type = filters.type %}
         <div class="card mb-3">
             <div class="card-header">
                 <h3 class="card-title">
@@ -112,16 +126,16 @@
                                 {% for type in matrix.types %}
                                     {% set type_filter = type.id ?: type_none %}
                                     {% set cell = matrix.cells[area.id][type.id] ?? null %}
-                                    {% set selected = active_area == area_filter and active_type == type_filter %}
+                                    {% set selected = filters.area == [area_filter] and filters.type == [type_filter] %}
                                     <td class="{{ selected ? 'bg-primary-lt' : '' }}">
                                         {% if cell %}
-                                            <a class="fw-bold fs-3 text-reset" href="{{ base_url }}?{{ filters|merge({'area': area_filter, 'type': type_filter, 'status': '', 'page': 1})|url_encode }}">{{ cell.total }}</a>
+                                            <a class="fw-bold fs-3 text-reset" href="{{ base_url }}?{{ filters|merge({'area': [area_filter], 'type': [type_filter], 'status': '', 'page': 1})|url_encode }}">{{ cell.total }}</a>
                                             <div class="small">
                                                 {% if cell.expired %}
-                                                    <a class="badge bg-danger text-danger-fg" href="{{ base_url }}?{{ filters|merge({'area': area_filter, 'type': type_filter, 'status': 'expired', 'page': 1})|url_encode }}">{{ cell.expired }}</a>
+                                                    <a class="badge bg-danger text-danger-fg" href="{{ base_url }}?{{ filters|merge({'area': [area_filter], 'type': [type_filter], 'status': 'expired', 'page': 1})|url_encode }}">{{ cell.expired }}</a>
                                                 {% endif %}
                                                 {% if cell.soon %}
-                                                    <a class="badge bg-warning text-warning-fg" href="{{ base_url }}?{{ filters|merge({'area': area_filter, 'type': type_filter, 'status': 'soon', 'page': 1})|url_encode }}">{{ cell.soon }}</a>
+                                                    <a class="badge bg-warning text-warning-fg" href="{{ base_url }}?{{ filters|merge({'area': [area_filter], 'type': [type_filter], 'status': 'soon', 'page': 1})|url_encode }}">{{ cell.soon }}</a>
                                                 {% endif %}
                                             </div>
                                         {% else %}
@@ -129,8 +143,8 @@
                                         {% endif %}
                                     </td>
                                 {% endfor %}
-                                <td class="fw-bold {{ active_area == area_filter and active_type == 0 ? 'bg-primary-lt' : '' }}">
-                                    <a class="text-reset" href="{{ base_url }}?{{ filters|merge({'area': area_filter, 'type': 0, 'status': '', 'page': 1})|url_encode }}">{{ matrix.area_totals[area.id] }}</a>
+                                <td class="fw-bold {{ filters.area == [area_filter] and filters.type is empty ? 'bg-primary-lt' : '' }}">
+                                    <a class="text-reset" href="{{ base_url }}?{{ filters|merge({'area': [area_filter], 'type': [], 'status': '', 'page': 1})|url_encode }}">{{ matrix.area_totals[area.id] }}</a>
                                 </td>
                             </tr>
                         {% endfor %}
@@ -140,12 +154,12 @@
                             <th class="text-start">{{ __('Total', 'renewalplan') }}</th>
                             {% for type in matrix.types %}
                                 {% set type_filter = type.id ?: type_none %}
-                                <td class="{{ active_area == 0 and active_type == type_filter ? 'bg-primary-lt' : '' }}">
-                                    <a class="text-reset" href="{{ base_url }}?{{ filters|merge({'area': 0, 'type': type_filter, 'status': '', 'page': 1})|url_encode }}">{{ matrix.type_totals[type.id] }}</a>
+                                <td class="{{ filters.area is empty and filters.type == [type_filter] ? 'bg-primary-lt' : '' }}">
+                                    <a class="text-reset" href="{{ base_url }}?{{ filters|merge({'area': [], 'type': [type_filter], 'status': '', 'page': 1})|url_encode }}">{{ matrix.type_totals[type.id] }}</a>
                                 </td>
                             {% endfor %}
                             <td>
-                                <a class="text-reset" href="{{ base_url }}?{{ filters|merge({'area': 0, 'type': 0, 'status': '', 'page': 1})|url_encode }}">{{ matrix.total }}</a>
+                                <a class="text-reset" href="{{ base_url }}?{{ filters|merge({'area': [], 'type': [], 'status': '', 'page': 1})|url_encode }}">{{ matrix.total }}</a>
                             </td>
                         </tr>
                     </tfoot>
@@ -168,26 +182,26 @@
                 </div>
                 <div class="col-6 col-md-4 col-xl-2">
                     <label class="form-label" for="renewalplan_area">{{ area_label }}</label>
-                    <select class="form-select" id="renewalplan_area" name="area">
-                        <option value="0">{{ __('All', 'renewalplan') }}</option>
+                    <select class="form-select" id="renewalplan_area" name="area[]" multiple
+                            data-renewalplan-multi data-placeholder="{{ __('All', 'renewalplan') }}">
                         {% for area in areas %}
-                            <option value="{{ area.id }}" {{ filters.area == area.id ? 'selected' : '' }}>
+                            <option value="{{ area.id }}" {{ area.id in filters.area ? 'selected' : '' }}>
                                 {{ area.name }} ({{ _n('%d year', '%d years', area.years, 'renewalplan')|format(area.years) }})
                             </option>
                         {% endfor %}
-                        <option value="{{ area_none }}" {{ filters.area == area_none ? 'selected' : '' }}>
+                        <option value="{{ area_none }}" {{ area_none in filters.area ? 'selected' : '' }}>
                             {{ __('Without area', 'renewalplan') }}
                         </option>
                     </select>
                 </div>
-                <div class="col-6 col-md-4 col-xl-1">
+                <div class="col-6 col-md-4 col-xl-2">
                     <label class="form-label" for="renewalplan_type">{{ type_label }}</label>
-                    <select class="form-select" id="renewalplan_type" name="type">
-                        <option value="0">{{ __('All', 'renewalplan') }}</option>
+                    <select class="form-select" id="renewalplan_type" name="type[]" multiple
+                            data-renewalplan-multi data-placeholder="{{ __('All', 'renewalplan') }}">
                         {% for type in types %}
-                            <option value="{{ type.id }}" {{ filters.type == type.id ? 'selected' : '' }}>{{ type.name }}</option>
+                            <option value="{{ type.id }}" {{ type.id in filters.type ? 'selected' : '' }}>{{ type.name }}</option>
                         {% endfor %}
-                        <option value="{{ type_none }}" {{ filters.type == type_none ? 'selected' : '' }}>
+                        <option value="{{ type_none }}" {{ type_none in filters.type ? 'selected' : '' }}>
                             {{ __('Without type', 'renewalplan') }}
                         </option>
                     </select>

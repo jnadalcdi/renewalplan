@@ -12,10 +12,10 @@
   - 🟠 **Caduca pronto**: dentro del margen de aviso (12 meses por defecto).
   - 🟢 **Al día**.
   - ⚪ **Faltan datos**: sin fecha de compra o sin área asignada.
-  Incluye filtros y una matriz de equipos por área y tipo para ver de un vistazo dónde se concentran las sustituciones.
+  Incluye filtros (varias áreas y tipos a la vez) y una matriz de equipos por área y tipo para ver de un vistazo dónde se concentran las sustituciones.
 - **Edición directa en la tabla** del área de uso, tipo, ubicación, usuario y fecha de compra. La tabla se abre en modo lectura; el botón *Editar tabla* activa la edición. Cada cambio se guarda al momento y la fila recalcula su fecha de renovación y su color.
 - **Marcas "para revisar"** (en modo edición): una casilla por equipo para señalar temporalmente los que hay que revisar, con filtro para verlos solos y un botón para quitar todas las marcas al terminar.
-- **Exportación a CSV** (Excel) de la lista filtrada.
+- **Exportación** de la lista filtrada a CSV (Excel) y a **PDF para imprimir**, en A4 o A3, vertical o apaisado.
 - **Configuración** (*Configuración > General > Plan de renovación*): meses de aviso y estados de GLPI que se excluyen del plan (por ejemplo, equipos dados de baja).
 
 La fecha de compra se toma de la **información financiera** de GLPI, por lo que para ver el panel hacen falta permisos de lectura sobre *Ordenadores* y sobre *Información financiera*. Para modificar la configuración hace falta permiso de actualización sobre *Configuración*.
