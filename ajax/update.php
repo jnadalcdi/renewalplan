@@ -36,7 +36,7 @@ use GlpiPlugin\Renewalplan\ReviewMark;
 use Symfony\Component\HttpFoundation\JsonResponse;
 
 // Inline edit of the renewal plan list (area, type, location, user,
-// purchase date, "to review" mark) and removal of all review marks.
+// purchase date, "to renew" mark) and removal of all review marks.
 // POST only; GLPI checks the CSRF token sent in the X-Glpi-Csrf-Token header.
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     return new JsonResponse(['error' => 'Method not allowed'], 405, ['Allow' => 'POST']);

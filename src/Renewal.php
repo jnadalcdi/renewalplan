@@ -719,7 +719,7 @@ final class Renewal extends CommonGLPI
         $row['review_title'] = '';
         if ($row['review']) {
             $row['review_title'] = sprintf(
-                __('Marked for review by %1$s on %2$s', 'renewalplan'),
+                __('Marked to renew by %1$s on %2$s', 'renewalplan'),
                 $row['review_by'] > 0 ? User::getFriendlyNameById($row['review_by']) : '?',
                 $row['review_date'] !== null ? Html::convDateTime($row['review_date']) : '?',
             );
@@ -787,7 +787,7 @@ final class Renewal extends CommonGLPI
 
     /**
      * Inline edit of the dashboard: change the area of use, type, user,
-     * location or purchase date of a computer, or its "to review" mark.
+     * location or purchase date of a computer, or its "to renew" mark.
      *
      * @return string|null error message, null on success
      */
@@ -797,7 +797,7 @@ final class Renewal extends CommonGLPI
         $invalid = __('Invalid value.', 'renewalplan');
         $failed  = __('The change could not be saved.', 'renewalplan');
 
-        // "To review" mark: plugin data, only needs to see the computer
+        // "To renew" mark: plugin data, only needs to see the computer
         if ($field === 'review') {
             if (!ReviewMark::canMark($computers_id)) {
                 return $denied;
@@ -960,7 +960,7 @@ final class Renewal extends CommonGLPI
             __('Renewal date', 'renewalplan'),
             __('Remaining', 'renewalplan'),
             __('Missing data', 'renewalplan'),
-            __('To review', 'renewalplan'),
+            __('To renew', 'renewalplan'),
         ]);
         foreach ($data['rows'] as $row) {
             $line([
@@ -1055,7 +1055,7 @@ final class Renewal extends CommonGLPI
             [__('Date of purchase'), 7],
             [__('Renewal date', 'renewalplan'), 7],
             [__('Remaining', 'renewalplan'), 8],
-            [__('To review', 'renewalplan'), 3],
+            [__('To renew', 'renewalplan'), 3],
         ];
 
         $counters = [];
@@ -1167,7 +1167,7 @@ final class Renewal extends CommonGLPI
             $parts[] = __('Renewal year', 'renewalplan') . ': ' . $filters['year'];
         }
         if ($filters['review']) {
-            $parts[] = __('Only marked for review', 'renewalplan');
+            $parts[] = __('Only to renew', 'renewalplan');
         }
 
         return implode(' · ', $parts);

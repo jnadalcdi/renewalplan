@@ -232,7 +232,7 @@
                     <label class="form-check mb-2">
                         <input type="checkbox" class="form-check-input" name="review" value="1" {{ filters.review ? 'checked' }}>
                         <span class="form-check-label text-nowrap">
-                            <i class="ti ti-flag"></i> {{ __('Only marked for review', 'renewalplan') }}
+                            <i class="ti ti-refresh"></i> {{ __('Only to renew', 'renewalplan') }}
                         </span>
                     </label>
                 </div>
@@ -274,15 +274,15 @@
             {% endif %}
             {% if review_count > 0 %}
                 <a class="btn btn-sm btn-outline-secondary" href="{{ base_url }}?{{ filters|merge({'review': 1, 'page': 1})|url_encode }}">
-                    <i class="ti ti-flag"></i>
-                    <span>{{ _n('%d marked for review', '%d marked for review', review_count, 'renewalplan')|format(review_count) }}</span>
+                    <i class="ti ti-refresh"></i>
+                    <span>{{ _n('%d to renew', '%d to renew', review_count, 'renewalplan')|format(review_count) }}</span>
                 </a>
             {% endif %}
             {% if review_count > 0 and filters.edit %}
                 <button type="button" class="btn btn-sm btn-outline-danger" data-renewalplan-clear-reviews="{{ update_url }}"
                         data-renewalplan-error="{{ __('The change could not be saved.', 'renewalplan') }}"
-                        data-renewalplan-confirm-text="{{ __('Remove the review mark from all computers?', 'renewalplan') }}">
-                    <i class="ti ti-flag-off"></i>
+                        data-renewalplan-confirm-text="{{ __('Remove the renew mark from all computers?', 'renewalplan') }}">
+                    <i class="ti ti-refresh-off"></i>
                     <span>{{ __('Clear all marks', 'renewalplan') }}</span>
                 </button>
             {% endif %}
@@ -297,7 +297,7 @@
                 {% if can_edit_any %}
                     {{ __('Area of use, type, location, user and purchase date can be changed directly in the list; each change is saved at once.', 'renewalplan') }}
                 {% else %}
-                    {{ __('Tick the computers to review; each change is saved at once.', 'renewalplan') }}
+                    {{ __('Tick the computers to renew; each change is saved at once.', 'renewalplan') }}
                 {% endif %}
                 <span class="d-none" data-renewalplan-stale>
                     {{ __('Counters and summary are updated when the page is reloaded.', 'renewalplan') }}
@@ -318,9 +318,9 @@
                        data-renewalplan-error="{{ __('The change could not be saved.', 'renewalplan') }}">
                     <thead>
                         <tr>
-                            <th class="text-center" title="{{ __('To review', 'renewalplan') }}">
-                                <i class="ti ti-flag"></i>
-                                <span class="visually-hidden">{{ __('To review', 'renewalplan') }}</span>
+                            <th class="text-center" title="{{ __('To renew', 'renewalplan') }}">
+                                <i class="ti ti-refresh"></i>
+                                <span class="visually-hidden">{{ __('To renew', 'renewalplan') }}</span>
                             </th>
                             <th>{{ __('Status', 'renewalplan') }}</th>
                             <th>{{ _self.sort_link(__('Name'), 'name', filters, base_url) }}</th>

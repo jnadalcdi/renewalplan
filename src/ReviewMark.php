@@ -40,14 +40,14 @@ use Glpi\DBAL\QuerySubQuery;
 use Session;
 
 /**
- * "To review" mark of a computer in the renewal plan (one row per marked
+ * "To renew" mark of a computer in the renewal plan (one row per marked
  * computer). Shared by all users: it records who marked it and when.
  */
 final class ReviewMark extends CommonDBTM
 {
     public static function getTypeName($nb = 0): string
     {
-        return _n('Review mark', 'Review marks', $nb, 'renewalplan');
+        return _n('Renew mark', 'Renew marks', $nb, 'renewalplan');
     }
 
     /**
