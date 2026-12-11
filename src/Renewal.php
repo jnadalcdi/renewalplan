@@ -301,7 +301,7 @@ final class Renewal extends CommonGLPI
      *
      * @param array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, order: string, page: int, limit: int} $filters
      *
-     * @return array{rows: array<int, array<string, mixed>>, total: int, page: int, pages: int, counters: array<string, int>, years: array<int, int>, matrix: array<string, mixed>}
+     * @return array{rows: array<int, array<string, mixed>>, renew_count: int, total: int, page: int, pages: int, counters: array<string, int>, years: array<int, int>, matrix: array<string, mixed>}
      */
     public static function getDashboardData(array $filters, bool $paginate = true): array
     {
@@ -314,9 +314,22 @@ final class Renewal extends CommonGLPI
         $rows = array_values(array_filter(
             $rows,
             static fn(array $row): bool => self::matchesId($row['area_id'], $filters['area'])
-                && self::matchesId($row['type_id'], $filters['type'])
-                && (!$filters['review'] || $row['review']),
+                && self::matchesId($row['type_id'], $filters['type']),
         ));
+
+        $matches_status_year = static fn(array $row): bool => ($filters['status'] === '' || $row['status'] === $filters['status'])
+            && ($filters['year'] === 0 || ($row['expiry'] !== null && (int) substr($row['expiry'], 0, 4) === $filters['year']));
+
+        // Computers chosen to renew among the listed ones, whatever the
+        // "only to renew" filter (e.g. how many of the expired ones are chosen).
+        $renew_count = count(array_filter(
+            $rows,
+            static fn(array $row): bool => $row['review'] && $matches_status_year($row),
+        ));
+
+        if ($filters['review']) {
+            $rows = array_values(array_filter($rows, static fn(array $row): bool => $row['review']));
+        }
 
         // Counters and year list reflect all filters except status and year,
         // so clicking a counter never shows "0 results" by surprise.
@@ -331,11 +344,7 @@ final class Renewal extends CommonGLPI
         }
         ksort($years);
 
-        $rows = array_values(array_filter(
-            $rows,
-            static fn(array $row): bool => ($filters['status'] === '' || $row['status'] === $filters['status'])
-                && ($filters['year'] === 0 || ($row['expiry'] !== null && (int) substr($row['expiry'], 0, 4) === $filters['year'])),
-        ));
+        $rows = array_values(array_filter($rows, $matches_status_year));
 
         self::sortRows($rows, $filters['sort'], $filters['order']);
 
@@ -348,6 +357,7 @@ final class Renewal extends CommonGLPI
 
         return [
             'rows'     => $rows,
+            'renew_count' => $renew_count,
             'total'    => $total,
             'page'     => $page,
             'pages'    => $pages,
@@ -648,6 +658,7 @@ final class Renewal extends CommonGLPI
             'rows'             => $rows,
             'total'            => $data['total'],
             'counters'         => $data['counters'],
+            'renew_count'      => $data['renew_count'],
             'years'            => $data['years'],
             'matrix'           => $data['matrix'],
             'area_none'        => self::AREA_NONE,

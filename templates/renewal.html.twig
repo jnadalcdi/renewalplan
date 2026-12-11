@@ -71,7 +71,7 @@
         {% for status, label in status_labels %}
             {% set color = status_colors[status] %}
             {% set active = filters.status == status %}
-            <div class="col-6 col-lg-3">
+            <div class="col-6 col-lg">
                 <a class="card card-link card-sm text-reset h-100 {{ active ? 'border-' ~ color ~ ' border-2' : '' }}"
                    href="{{ base_url }}?{{ filters|merge({'status': active ? '' : status, 'page': 1})|url_encode }}">
                     <div class="card-body d-flex align-items-center gap-3">
@@ -91,6 +91,21 @@
                 </a>
             </div>
         {% endfor %}
+        {# Chosen to renew: click to show only them #}
+        <div class="col-6 col-lg">
+            <a class="card card-link card-sm text-reset h-100 {{ filters.review ? 'border-primary border-2' : '' }}"
+               href="{{ base_url }}?{{ filters|merge({'review': filters.review ? 0 : 1, 'page': 1})|url_encode }}">
+                <div class="card-body d-flex align-items-center gap-3">
+                    <span class="avatar bg-primary text-primary-fg">
+                        <i class="ti ti-refresh fs-2"></i>
+                    </span>
+                    <div>
+                        <div class="fs-1 fw-bold lh-1" data-renewalplan-renew-count>{{ renew_count }}</div>
+                        <div class="text-muted">{{ __('To renew', 'renewalplan') }}</div>
+                    </div>
+                </div>
+            </a>
+        </div>
     </div>
 
     {# Summary: computers per area of use (rows) and computer type (columns) #}
@@ -270,12 +285,6 @@
                 <a class="btn btn-sm btn-outline-primary" href="{{ base_url }}?{{ filters|merge({'edit': 1})|url_encode }}">
                     <i class="ti ti-pencil"></i>
                     <span>{{ __('Edit table', 'renewalplan') }}</span>
-                </a>
-            {% endif %}
-            {% if review_count > 0 %}
-                <a class="btn btn-sm btn-outline-secondary" href="{{ base_url }}?{{ filters|merge({'review': 1, 'page': 1})|url_encode }}">
-                    <i class="ti ti-refresh"></i>
-                    <span>{{ _n('%d to renew', '%d to renew', review_count, 'renewalplan')|format(review_count) }}</span>
                 </a>
             {% endif %}
             {% if review_count > 0 and filters.edit %}

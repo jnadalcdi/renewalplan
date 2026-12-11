@@ -96,6 +96,12 @@ document.addEventListener('change', (event) => {
                 value: valueOf(field),
             },
         }).done((response) => {
+            if (field.dataset.renewalplanField === 'review') {
+                // Live "To renew" counter (the row is in the counted list)
+                document.querySelectorAll('[data-renewalplan-renew-count]').forEach((counter) => {
+                    counter.textContent = Math.max(0, parseInt(counter.textContent, 10) + (field.checked ? 1 : -1));
+                });
+            }
             if (!response.html) {
                 row.remove(); // no longer in the plan
             } else {
