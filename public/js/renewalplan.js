@@ -168,52 +168,122 @@ document.addEventListener('change', (event) => {
     });
 })();
 
-// Summaries tab: park by type / by area, add up the ticked lines
-// (remembered in the browser, one selection per box)
+// Summaries tab: park by type / by area. Ticked lines are added up
+// (remembered in the browser, one selection per box), and each box counts
+// only the computers of the lines ticked in the other one (from the cells
+// of the area x type matrix)
 $(() => {
+    const pane = document.querySelector('[data-renewalplan-cells]');
+    const boxes = {};
     document.querySelectorAll('[data-renewalplan-group-summary]').forEach((box) => {
-        const group      = box.dataset.renewalplanGroupSummary; // 'type' or 'area', also the list filter
-        const storageKey = `renewalplan.summary.${group}`;
-        const decimal    = box.dataset.renewalplanDecimal || ',';
-        const rows       = [...box.querySelectorAll('tr[data-renewalplan-group-id]')];
-        const selection  = box.querySelector('[data-renewalplan-group-selection]');
-        const pick       = (row) => row.querySelector('[data-renewalplan-group-pick]');
-        const pickedIds  = () => rows.filter((row) => pick(row).checked).map((row) => row.dataset.renewalplanGroupId);
-        const pct = (part, whole) => (whole > 0 ? `${(part * 100 / whole).toFixed(1).replace('.', decimal)} %` : '—');
+        boxes[box.dataset.renewalplanGroupSummary] = box; // 'type' or 'area', also the list filter
+    });
+    if (!pane || Object.keys(boxes).length === 0) {
+        return;
+    }
+    let cells = [];
+    try {
+        cells = JSON.parse(pane.dataset.renewalplanCells || '[]'); // [area, type, total, expired, soon, renew]
+    } catch (e) {
+        cells = [];
+    }
+    const KEYS = ['total', 'expired', 'soon', 'renew'];
+    const rowsOf  = (group) => (boxes[group] ? [...boxes[group].querySelectorAll('tr[data-renewalplan-group-id]')] : []);
+    const pick    = (row) => row.querySelector('[data-renewalplan-group-pick]');
+    const picked  = (group) => rowsOf(group).filter((row) => pick(row).checked);
+    const otherOf = (group) => (group === 'type' ? 'area' : 'type');
 
-        const update = () => {
-            const picked = rows.filter((row) => pick(row).checked);
-            const sums   = {total: 0, expired: 0, soon: 0, renew: 0};
-            picked.forEach((row) => {
-                Object.keys(sums).forEach((key) => {
-                    sums[key] += parseInt(row.dataset[key], 10) || 0;
-                });
+    // Sums of the computers of one line, only in the ticked lines of the other box
+    const lineSums = (group, id, otherIds) => {
+        const sums = {total: 0, expired: 0, soon: 0, renew: 0};
+        cells.forEach(([area, type, ...values]) => {
+            const [own, other] = group === 'type' ? [type, area] : [area, type];
+            if (String(own) !== id || (otherIds.length > 0 && !otherIds.includes(String(other)))) {
+                return;
+            }
+            KEYS.forEach((key, index) => {
+                sums[key] += values[index];
             });
-            Object.keys(sums).forEach((key) => {
-                selection.querySelector(`[data-sum="${key}"]`).textContent = sums[key];
+        });
+        return sums;
+    };
+
+    const fill = (box, row, sums) => {
+        const decimal = box.dataset.renewalplanDecimal || ',';
+        const pct     = (part, whole) => (whole > 0 ? `${(part * 100 / whole).toFixed(1).replace('.', decimal)} %` : '—');
+        const set     = (key, value) => {
+            const cell = row.querySelector(`[data-cell="${key}"], [data-sum="${key}"]`);
+            if (cell) {
+                cell.textContent = value;
+            }
+        };
+        KEYS.forEach((key) => set(key, sums[key]));
+        ['expired', 'soon', 'renew'].forEach((key) => {
+            const cell = row.querySelector(`[data-cell="${key}_pct"]`) || row.querySelector(`[data-pct="${key}"]`);
+            if (cell) {
+                cell.textContent = pct(sums[key], sums.total);
+            }
+        });
+        row.querySelectorAll('[data-cell="renew"], [data-cell="renew_pct"]').forEach((cell) => {
+            cell.classList.toggle('renewalplan-renew-cell', sums.renew > 0);
+        });
+    };
+
+    const add = (list) => list.reduce((total, sums) => {
+        KEYS.forEach((key) => {
+            total[key] += sums[key];
+        });
+        return total;
+    }, {total: 0, expired: 0, soon: 0, renew: 0});
+
+    const update = () => {
+        Object.entries(boxes).forEach(([group, box]) => {
+            const other    = otherOf(group);
+            const otherIds = picked(other).map((row) => row.dataset.renewalplanGroupId);
+            const lines    = new Map();
+            rowsOf(group).forEach((row) => {
+                const sums = lineSums(group, row.dataset.renewalplanGroupId, otherIds);
+                lines.set(row, sums);
+                fill(box, row, sums);
+                row.classList.toggle('opacity-50', otherIds.length > 0 && sums.total === 0);
             });
-            ['expired', 'soon', 'renew'].forEach((key) => {
-                selection.querySelector(`[data-pct="${key}"]`).textContent = pct(sums[key], sums.total);
-            });
-            selection.classList.toggle('d-none', picked.length === 0);
+            fill(box, box.querySelector('[data-renewalplan-group-total]'), add([...lines.values()]));
+
+            const mine      = picked(group);
+            const selection = box.querySelector('[data-renewalplan-group-selection]');
+            fill(box, selection, add(mine.map((row) => lines.get(row))));
+            selection.classList.toggle('d-none', mine.length === 0);
+
+            // "Counting only ..." note with the lines ticked in the other box
+            const note = box.querySelector('[data-renewalplan-group-filter]');
+            if (note && boxes[other]) {
+                const names = picked(other).map((row) => row.querySelector('td.text-start')?.textContent.trim());
+                note.querySelector('span').textContent = `${boxes[other].dataset.only} ${names.join(', ')}`;
+                note.classList.toggle('d-none', names.length === 0);
+            }
+
             try {
-                localStorage.setItem(storageKey, JSON.stringify(pickedIds()));
+                localStorage.setItem(`renewalplan.summary.${group}`, JSON.stringify(mine.map((row) => row.dataset.renewalplanGroupId)));
             } catch (e) {
                 // storage unavailable: selection is simply not remembered
             }
-        };
+        });
+    };
 
+    Object.keys(boxes).forEach((group) => {
         let saved = [];
         try {
-            saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
+            saved = JSON.parse(localStorage.getItem(`renewalplan.summary.${group}`) || '[]');
         } catch (e) {
             saved = [];
         }
-        rows.forEach((row) => {
+        rowsOf(group).forEach((row) => {
             pick(row).checked = Array.isArray(saved) && saved.includes(row.dataset.renewalplanGroupId);
         });
-        update();
+    });
+    update();
 
+    Object.values(boxes).forEach((box) => {
         box.addEventListener('change', (event) => {
             if (event.target.matches('[data-renewalplan-group-pick]')) {
                 update();
@@ -221,7 +291,7 @@ $(() => {
         });
 
         box.addEventListener('click', (event) => {
-            // Filter the list by the ticked lines
+            // Filter the list by the ticked lines of both boxes
             const link = event.target.closest('[data-renewalplan-group-show]');
             if (!link) {
                 return;
@@ -229,7 +299,9 @@ $(() => {
             event.preventDefault();
             // Only the ticked lines: the summaries do not use the list filters
             const params = new URLSearchParams();
-            pickedIds().forEach((id) => params.append(`${group}[]`, id));
+            Object.keys(boxes).forEach((group) => {
+                picked(group).forEach((row) => params.append(`${group}[]`, row.dataset.renewalplanGroupId));
+            });
             rememberTab('list');
             window.location.href = `${link.dataset.baseUrl}?${params.toString()}`;
         });

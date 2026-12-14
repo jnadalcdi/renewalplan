@@ -14,7 +14,8 @@
  #}
 
     {% if summary.lines is not empty %}
-    <div class="card mb-3" data-renewalplan-group-summary="{{ group }}" data-renewalplan-decimal="{{ decimal_sep }}">
+    <div class="card mb-3" data-renewalplan-group-summary="{{ group }}" data-renewalplan-decimal="{{ decimal_sep }}"
+         data-label="{{ label }}" data-only="{{ __('Counting only %s:', 'renewalplan')|format(label) }}">
         <div class="card-header">
             <h3 class="card-title">
                 <i class="{{ icon }} me-1"></i>
@@ -23,6 +24,10 @@
             <div class="card-actions small text-muted">
                 {{ __('Tick lines to add them up. Percentages are of the park of each line.', 'renewalplan') }}
             </div>
+        </div>
+        {# Lines ticked in the other box: this one counts only those computers #}
+        <div class="alert alert-info rounded-0 border-0 border-bottom py-2 px-3 mb-0 small d-none" data-renewalplan-group-filter>
+            <i class="ti ti-filter me-1"></i><span></span>
         </div>
         <div class="table-responsive">
             <table class="table table-sm table-vcenter card-table mb-0 text-end">
@@ -51,13 +56,13 @@
                             <td class="text-start {{ line.id ? '' : 'text-muted' }}">
                                 <a class="text-reset" href="{{ base_url }}?{{ {(group): [line.id ?: none_id]}|url_encode }}" data-renewalplan-to-list>{{ line.name }}</a>
                             </td>
-                            <td class="fw-bold">{{ line.total }}</td>
-                            <td class="text-danger">{{ line.expired }}</td>
-                            <td class="text-danger">{{ line.expired_pct }}</td>
-                            <td class="text-warning">{{ line.soon }}</td>
-                            <td class="text-warning">{{ line.soon_pct }}</td>
-                            <td class="text-primary{{ line.renew ? ' renewalplan-renew-cell' }}">{{ line.renew }}</td>
-                            <td class="text-primary{{ line.renew ? ' renewalplan-renew-cell' }}">{{ line.renew_pct }}</td>
+                            <td class="fw-bold" data-cell="total">{{ line.total }}</td>
+                            <td class="text-danger" data-cell="expired">{{ line.expired }}</td>
+                            <td class="text-danger" data-cell="expired_pct">{{ line.expired_pct }}</td>
+                            <td class="text-warning" data-cell="soon">{{ line.soon }}</td>
+                            <td class="text-warning" data-cell="soon_pct">{{ line.soon_pct }}</td>
+                            <td class="text-primary{{ line.renew ? ' renewalplan-renew-cell' }}" data-cell="renew">{{ line.renew }}</td>
+                            <td class="text-primary{{ line.renew ? ' renewalplan-renew-cell' }}" data-cell="renew_pct">{{ line.renew_pct }}</td>
                         </tr>
                     {% endfor %}
                 </tbody>
@@ -77,16 +82,16 @@
                         <td class="text-primary renewalplan-renew-cell" data-sum="renew"></td>
                         <td class="text-primary renewalplan-renew-cell" data-pct="renew"></td>
                     </tr>
-                    <tr class="fw-bold">
+                    <tr class="fw-bold" data-renewalplan-group-total>
                         <td></td>
                         <td class="text-start">{{ __('Total', 'renewalplan') }}</td>
-                        <td>{{ summary.total.total }}</td>
-                        <td class="text-danger">{{ summary.total.expired }}</td>
-                        <td class="text-danger">{{ summary.total.expired_pct }}</td>
-                        <td class="text-warning">{{ summary.total.soon }}</td>
-                        <td class="text-warning">{{ summary.total.soon_pct }}</td>
-                        <td class="text-primary{{ summary.total.renew ? ' renewalplan-renew-cell' }}">{{ summary.total.renew }}</td>
-                        <td class="text-primary{{ summary.total.renew ? ' renewalplan-renew-cell' }}">{{ summary.total.renew_pct }}</td>
+                        <td data-cell="total">{{ summary.total.total }}</td>
+                        <td class="text-danger" data-cell="expired">{{ summary.total.expired }}</td>
+                        <td class="text-danger" data-cell="expired_pct">{{ summary.total.expired_pct }}</td>
+                        <td class="text-warning" data-cell="soon">{{ summary.total.soon }}</td>
+                        <td class="text-warning" data-cell="soon_pct">{{ summary.total.soon_pct }}</td>
+                        <td class="text-primary{{ summary.total.renew ? ' renewalplan-renew-cell' }}" data-cell="renew">{{ summary.total.renew }}</td>
+                        <td class="text-primary{{ summary.total.renew ? ' renewalplan-renew-cell' }}" data-cell="renew_pct">{{ summary.total.renew_pct }}</td>
                     </tr>
                 </tfoot>
             </table>

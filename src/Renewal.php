@@ -457,6 +457,70 @@ final class Renewal extends CommonGLPI
     }
 
     /**
+     * Lines of the park by type (or by area) counting only the computers of
+     * the areas (or types) ticked in the other box; all if none ticked.
+     *
+     * @param array<int, array<string, mixed>>                  $lines       lines of buildGroupSummary()
+     * @param array<int, array<int, array<string, int>>>        $cells       cells of the area x type matrix (id 0 = without)
+     * @param string                                            $group       group of the lines: 'type' or 'area'
+     * @param array<int, int>                                   $other_picks ticked lines of the other box (-1 = without)
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private static function restrictGroupLines(array $lines, array $cells, string $group, array $other_picks): array
+    {
+        if ($other_picks === []) {
+            return $lines;
+        }
+        $other = array_flip($other_picks);
+        foreach ($lines as $index => $line) {
+            $sums = ['total' => 0, 'expired' => 0, 'soon' => 0, 'renew' => 0];
+            foreach ($cells as $area_id => $by_type) {
+                foreach ($by_type as $type_id => $cell) {
+                    [$own, $other_id] = $group === 'type' ? [$type_id, $area_id] : [$area_id, $type_id];
+                    if ((int) $own !== $line['id'] || !isset($other[(int) $other_id === 0 ? -1 : (int) $other_id])) {
+                        continue;
+                    }
+                    foreach ($sums as $key => $value) {
+                        $sums[$key] = $value + $cell[$key];
+                    }
+                }
+            }
+            $lines[$index] = array_merge($line, $sums);
+        }
+
+        return $lines;
+    }
+
+    /**
+     * Cells of the area x type matrix for the park boxes of the "Summaries"
+     * tab (public/js/renewalplan.js): [area id, type id, total, expired,
+     * soon, renew], ids as in the boxes (-1 = without).
+     *
+     * @param array{cells: array<int, array<int, array<string, int>>>} $matrix
+     *
+     * @return array<int, array<int, int>>
+     */
+    private static function getSummaryCells(array $matrix): array
+    {
+        $list = [];
+        foreach ($matrix['cells'] as $area_id => $by_type) {
+            foreach ($by_type as $type_id => $cell) {
+                $list[] = [
+                    (int) $area_id === 0 ? self::AREA_NONE : (int) $area_id,
+                    (int) $type_id === 0 ? self::TYPE_NONE : (int) $type_id,
+                    $cell['total'],
+                    $cell['expired'],
+                    $cell['soon'],
+                    $cell['renew'],
+                ];
+            }
+        }
+
+        return $list;
+    }
+
+    /**
      * Computers per group (type or area): park, expired, expiring soon and chosen to renew.
      *
      * @param array<int, array<string, mixed>> $rows
@@ -915,6 +979,7 @@ final class Renewal extends CommonGLPI
             'renew_count'      => $data['renew_count'],
             'years'            => $data['years'],
             'matrix'           => $summary['matrix'],
+            'summary_cells'    => self::getSummaryCells($summary['matrix']),
             'type_summary'     => self::addPercentages($summary['type_summary']),
             'area_summary'     => self::addPercentages($summary['area_summary']),
             'decimal_sep'      => substr(Html::formatNumber(0.5, false, 1), 1, 1),
@@ -1596,10 +1661,32 @@ final class Renewal extends CommonGLPI
             return $html;
         };
 
-        $park_html = static function (bool $is_type, array $picks) use ($data, $th, $head, $color, $labels): string {
+        // Each park box counts only the computers of the lines ticked in the
+        // other one (as on screen)
+        $all_picks = ['type' => $picks['type'] ?? [], 'area' => $picks['area'] ?? []];
+        $restricted = [
+            'type' => self::restrictGroupLines($data['type_summary'], $data['matrix']['cells'], 'type', $all_picks['area']),
+            'area' => self::restrictGroupLines($data['area_summary'], $data['matrix']['cells'], 'area', $all_picks['type']),
+        ];
+        $only_note = static function (string $other) use ($data, $all_picks): string {
+            if ($all_picks[$other] === []) {
+                return '';
+            }
+            $names = [];
+            foreach ($data[$other . '_summary'] as $line) {
+                if (in_array($line['id'] === 0 ? -1 : $line['id'], $all_picks[$other], true)) {
+                    $names[] = $line['name'];
+                }
+            }
+            $label = $other === 'type' ? ComputerType::getTypeName(1) : Area::getTypeName(1);
+
+            return '<p><b>' . htmlescape(sprintf(__('Counting only %s:', 'renewalplan'), $label)) . '</b> ' . htmlescape(implode(', ', $names)) . '</p>';
+        };
+
+        $park_html = static function (bool $is_type, array $picks) use ($restricted, $only_note, $th, $head, $color, $labels): string {
             // Park by type / by area, as on screen. With ticked lines: only those
             // lines and their "Selection" sum; otherwise every line and the total.
-            $summary = self::addPercentages($is_type ? $data['type_summary'] : $data['area_summary'], $picks);
+            $summary = self::addPercentages($restricted[$is_type ? 'type' : 'area'], $picks);
             $lines   = $summary['lines'];
             $footer  = [__('Total', 'renewalplan'), $summary['total']];
             if ($summary['selection'] !== null) {
@@ -1611,7 +1698,7 @@ final class Renewal extends CommonGLPI
             }
             $months = (int) Config::getValues()['warning_months'];
 
-            $html  = '';
+            $html  = $only_note($is_type ? 'area' : 'type');
             $right = ' align="right"';
             $html .= '<table border="1" cellpadding="3"><thead><tr' . $head . '>'
                 . $th($is_type ? ComputerType::getTypeName(1) : Area::getTypeName(1), ' width="28%"')

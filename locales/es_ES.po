@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: renewalplan 0.20.0\n"
+"Project-Id-Version: renewalplan 0.21.0\n"
 "Language: es_ES\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -581,3 +581,6 @@ msgstr "Aún no hay informes de resúmenes: elige los recuadros, sus líneas y e
 
 msgid "Lines (none ticked = all):"
 msgstr "Líneas (ninguna marcada = todas):"
+
+msgid "Counting only %s:"
+msgstr "Contando solo %s:"
