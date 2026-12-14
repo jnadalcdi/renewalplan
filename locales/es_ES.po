@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: renewalplan 0.21.0\n"
+"Project-Id-Version: renewalplan 0.22.0\n"
 "Language: es_ES\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -584,3 +584,110 @@ msgstr "Líneas (ninguna marcada = todas):"
 
 msgid "Counting only %s:"
 msgstr "Contando solo %s:"
+
+msgid "License renewal plan"
+msgstr "Plan de renovación de licencias"
+
+msgid "Without expiry date"
+msgstr "Sin fecha de vencimiento"
+
+msgid "Expires today"
+msgstr "Vence hoy"
+
+msgid "Unlimited"
+msgstr "Ilimitado"
+
+msgid "In %d day"
+msgid_plural "In %d days"
+msgstr[0] "Dentro de %d día"
+msgstr[1] "Dentro de %d días"
+
+msgid "%d day ago"
+msgid_plural "%d days ago"
+msgstr[0] "Hace %d día"
+msgstr[1] "Hace %d días"
+
+msgid "Renewal plan: e-mail alert of the licenses about to expire"
+msgstr "Plan de renovación: aviso por correo de las licencias a punto de vencer"
+
+msgid "The alert could not be sent: check that notifications are enabled."
+msgstr "No se ha podido enviar el aviso: comprueba que las notificaciones están activadas."
+
+msgid "Licenses about to expire"
+msgstr "Licencias a punto de vencer"
+
+msgid "Introduction"
+msgstr "Introducción"
+
+msgid "These licenses have expired or expire within %d day:"
+msgid_plural "These licenses have expired or expire within %d days:"
+msgstr[0] "Estas licencias han vencido o vencen en menos de %d día:"
+msgstr[1] "Estas licencias han vencido o vencen en menos de %d días:"
+
+msgid "E-mail alerts are on: every day, the licenses that start to expire within %d days or have expired are e-mailed (once each)."
+msgstr "Avisos por correo activados: cada día se envían por correo las licencias que entran en los %d días antes de vencer o que han vencido (una vez cada una)."
+
+msgid "E-mail alerts are not working:"
+msgstr "Los avisos por correo no funcionan:"
+
+msgid "enable the e-mail notifications of GLPI (Setup > Notifications)."
+msgstr "activa las notificaciones por correo de GLPI (Configuración > Notificaciones)."
+
+msgid "the notification is disabled."
+msgstr "la notificación está desactivada."
+
+msgid "the automatic action is disabled."
+msgstr "la acción automática está desactivada."
+
+msgid "Notification and recipients"
+msgstr "Notificación y destinatarios"
+
+msgid "Automatic action"
+msgstr "Acción automática"
+
+msgid "Software, license, serial, entity…"
+msgstr "Software, licencia, número de serie, entidad…"
+
+msgid "of %d"
+msgstr "de %d"
+
+msgid "In use / Number"
+msgstr "En uso / Cantidad"
+
+msgid "Cost"
+msgstr "Coste"
+
+msgid "No license matches the filters."
+msgstr "Ninguna licencia coincide con los filtros."
+
+msgid "%d license has expired"
+msgid_plural "%d licenses have expired"
+msgstr[0] "%d licencia ha vencido"
+msgstr[1] "%d licencias han vencido"
+
+msgid "%1$d license expires within %2$d days"
+msgid_plural "%1$d licenses expire within %2$d days"
+msgstr[0] "%1$d licencia vence en menos de %2$d días"
+msgstr[1] "%1$d licencias vencen en menos de %2$d días"
+
+msgid "%d license"
+msgid_plural "%d licenses"
+msgstr[0] "%d licencia"
+msgstr[1] "%d licencias"
+
+msgid "The license warning period must be between %1$d and %2$d days."
+msgstr "El aviso de licencias debe estar entre %1$d y %2$d días."
+
+msgid "Licenses"
+msgstr "Licencias"
+
+msgid "Warn before the expiry of a license (days)"
+msgstr "Avisar antes del vencimiento de una licencia (días)"
+
+msgid "Licenses that expire within this period are shown in orange and e-mailed once (and once more when they expire)."
+msgstr "Las licencias que vencen dentro de este plazo se muestran en naranja y se avisan por correo una vez (y otra más cuando vencen)."
+
+msgid "%d day"
+msgid_plural "%d days"
+msgstr[0] "%d día"
+msgstr[1] "%d días"

@@ -34,10 +34,12 @@
 use Glpi\Plugin\Hooks;
 use GlpiPlugin\Renewalplan\ComputerRenewal;
 use GlpiPlugin\Renewalplan\Config;
+use GlpiPlugin\Renewalplan\LicenseAlert;
+use GlpiPlugin\Renewalplan\LicenseRenewal;
 use GlpiPlugin\Renewalplan\Renewal;
 
 /** @phpstan-ignore theCodingMachineSafe.function (safe to assume this isn't already defined) */
-define('PLUGIN_RENEWALPLAN_VERSION', '0.21.0');
+define('PLUGIN_RENEWALPLAN_VERSION', '0.22.0');
 
 // Minimal GLPI version, inclusive
 /** @phpstan-ignore theCodingMachineSafe.function (safe to assume this isn't already defined) */
@@ -58,10 +60,16 @@ function plugin_init_renewalplan(): void
 
     Plugin::registerClass(Config::class, ['addtabon' => \Config::class]);
     Plugin::registerClass(ComputerRenewal::class, ['addtabon' => Computer::class]);
+    // E-mail alert of the licenses about to expire (Setup > Notifications)
+    Plugin::registerClass(LicenseAlert::class, ['notificationtemplates_types' => true]);
 
-    // Assets > Renewal plan
-    if (Renewal::canView()) {
-        $PLUGIN_HOOKS['menu_toadd']['renewalplan'] = ['assets' => Renewal::class];
+    // Assets > Computer renewal plan / License renewal plan
+    $menu = array_values(array_filter([
+        Renewal::canView() ? Renewal::class : null,
+        LicenseRenewal::canView() ? LicenseRenewal::class : null,
+    ]));
+    if ($menu !== []) {
+        $PLUGIN_HOOKS['menu_toadd']['renewalplan'] = ['assets' => $menu];
     }
 
     // "Assign area of use" on the computer list (see plugin_renewalplan_MassiveActions)
@@ -77,6 +85,7 @@ function plugin_init_renewalplan(): void
     $PLUGIN_HOOKS[Hooks::ITEM_PURGE]['renewalplan'] = [
         Computer::class     => 'plugin_renewalplan_item_purge_computer',
         ComputerType::class => 'plugin_renewalplan_item_purge_computertype',
+        SoftwareLicense::class => 'plugin_renewalplan_item_purge_softwarelicense',
     ];
 
     // Wrench icon in Setup > Plugins

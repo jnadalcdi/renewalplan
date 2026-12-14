@@ -35,6 +35,7 @@ use GlpiPlugin\Renewalplan\Area;
 use GlpiPlugin\Renewalplan\AreaTypePeriod;
 use GlpiPlugin\Renewalplan\ComputerArea;
 use GlpiPlugin\Renewalplan\Config;
+use GlpiPlugin\Renewalplan\LicenseAlert;
 use GlpiPlugin\Renewalplan\ReviewMark;
 use GlpiPlugin\Renewalplan\SavedFilter;
 use GlpiPlugin\Renewalplan\SavedReport;
@@ -87,6 +88,7 @@ function plugin_renewalplan_install(): bool
     UserPreference::install();
     SavedFilter::install(); // after UserPreference: moves the default filters there
     SavedReport::install();
+    LicenseAlert::install();
 
     // 0.2.x periods per computer type, replaced by areas of use
     $DB->dropTable('glpi_plugin_renewalplan_typeperiods', true);
@@ -163,6 +165,8 @@ function plugin_renewalplan_uninstall(): bool
         $DB->dropTable($table, true);
     }
 
+    LicenseAlert::uninstall();
+
     (new DisplayPreference())->deleteByCriteria(['OR' => [
         ['itemtype' => Computer::class, 'num' => ComputerArea::SEARCH_OPTION],
         ['itemtype' => [Area::class, PLUGIN_RENEWALPLAN_OLD_CATEGORY_ITEMTYPE]],
@@ -229,6 +233,13 @@ function plugin_renewalplan_item_purge_computer(CommonDBTM $item): void
 /**
  * ITEM_PURGE hook for computer types.
  */
+function plugin_renewalplan_item_purge_softwarelicense(CommonDBTM $item): void
+{
+    if ($item instanceof SoftwareLicense) {
+        LicenseAlert::cleanForLicense($item);
+    }
+}
+
 function plugin_renewalplan_item_purge_computertype(CommonDBTM $item): void
 {
     if ($item instanceof ComputerType) {

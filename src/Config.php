@@ -56,6 +56,9 @@ final class Config extends CommonDBTM
     public const WARNING_MONTHS_MIN = 1;
     public const WARNING_MONTHS_MAX = 60;
 
+    public const LICENSE_WARNING_DAYS_MIN = 1;
+    public const LICENSE_WARNING_DAYS_MAX = 365;
+
     protected static $notable = true;
 
     public static $rightname = 'config';
@@ -73,6 +76,8 @@ final class Config extends CommonDBTM
             // GLPI states (glpi_states.id, 0 = no state) left out of the plan, JSON list.
             // Stored as exclusions so that new states are included by default.
             'excluded_states' => '[]',
+            // A license is "expiring soon" (and e-mailed) within this many days of its expiry date.
+            'license_warning_days' => '30',
         ];
     }
 
@@ -183,6 +188,9 @@ final class Config extends CommonDBTM
             'config_class'   => self::class,
             'months_min'     => self::WARNING_MONTHS_MIN,
             'months_max'     => self::WARNING_MONTHS_MAX,
+            'license_days_min' => self::LICENSE_WARNING_DAYS_MIN,
+            'license_days_max' => self::LICENSE_WARNING_DAYS_MAX,
+            'license_alerts'   => LicenseAlert::getSetupState(),
         ]);
 
         return true;
@@ -277,6 +285,28 @@ final class Config extends CommonDBTM
                 return [];
             }
             $clean['warning_months'] = (string) $months;
+        }
+
+        if (array_key_exists('license_warning_days', $input)) {
+            $days = is_scalar($input['license_warning_days'])
+                ? filter_var($input['license_warning_days'], FILTER_VALIDATE_INT, [
+                    'options' => ['min_range' => self::LICENSE_WARNING_DAYS_MIN, 'max_range' => self::LICENSE_WARNING_DAYS_MAX],
+                ])
+                : false;
+            if ($days === false) {
+                Session::addMessageAfterRedirect(
+                    htmlescape(sprintf(
+                        __('The license warning period must be between %1$d and %2$d days.', 'renewalplan'),
+                        self::LICENSE_WARNING_DAYS_MIN,
+                        self::LICENSE_WARNING_DAYS_MAX,
+                    )),
+                    false,
+                    ERROR,
+                );
+
+                return [];
+            }
+            $clean['license_warning_days'] = (string) $days;
         }
 
         // Apply area and exception changes in one transaction: if any write

@@ -1,0 +1,195 @@
+{#
+ # -------------------------------------------------------------------------
+ # Renewal Plan plugin for GLPI
+ # -------------------------------------------------------------------------
+ # MIT License - see LICENSE file.
+ # -------------------------------------------------------------------------
+ #
+ # License renewal plan: software licenses with their expiry date
+ # (LicenseRenewal::showDashboard()).
+ #}
+
+<div class="container-fluid renewalplan-licenses">
+    {# Header #}
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <h2 class="mb-0 me-auto">
+            <i class="ti ti-license me-1"></i>
+            {{ __('License renewal plan', 'renewalplan') }}
+        </h2>
+        <a class="btn btn-outline-secondary" href="{{ licenses_url }}">
+            <i class="ti ti-list"></i>
+            <span>{{ _n('License', 'Licenses', 2) }}</span>
+        </a>
+        {% if can_config %}
+            <a class="btn btn-outline-secondary" href="{{ config_url }}">
+                <i class="ti ti-settings"></i>
+                <span>{{ __('Renewal plan setup', 'renewalplan') }}</span>
+            </a>
+        {% endif %}
+    </div>
+
+    {# Licenses needing attention #}
+    {% set urgent = counters['expired'] + counters['soon'] %}
+    {% if urgent > 0 %}
+        <div class="alert alert-warning d-flex align-items-center gap-2 mb-3">
+            <i class="ti ti-bell-ringing fs-2"></i>
+            <div>
+                {% if counters['expired'] > 0 %}
+                    <b>{{ _n('%d license has expired', '%d licenses have expired', counters['expired'], 'renewalplan')|format(counters['expired']) }}</b>.
+                {% endif %}
+                {% if counters['soon'] > 0 %}
+                    <b>{{ _n('%1$d license expires within %2$d days', '%1$d licenses expire within %2$d days', counters['soon'], 'renewalplan')|format(counters['soon'], warning_days) }}</b>.
+                {% endif %}
+            </div>
+        </div>
+    {% endif %}
+
+    {# E-mail alerts: state and links, for those who can set them up #}
+    {% if can_config %}
+        {% set alerts_ok = alerts.use_notifications and alerts.notification_active and alerts.cron_active %}
+        <div class="alert {{ alerts_ok ? 'alert-info' : 'alert-danger' }} py-2 mb-3 small">
+            <i class="ti {{ alerts_ok ? 'ti-mail-check' : 'ti-mail-off' }} me-1"></i>
+            {% if alerts_ok %}
+                {{ __('E-mail alerts are on: every day, the licenses that start to expire within %d days or have expired are e-mailed (once each).', 'renewalplan')|format(warning_days) }}
+            {% else %}
+                {{ __('E-mail alerts are not working:', 'renewalplan') }}
+                {% if not alerts.use_notifications %}{{ __('enable the e-mail notifications of GLPI (Setup > Notifications).', 'renewalplan') }}{% endif %}
+                {% if not alerts.notification_active %}{{ __('the notification is disabled.', 'renewalplan') }}{% endif %}
+                {% if not alerts.cron_active %}{{ __('the automatic action is disabled.', 'renewalplan') }}{% endif %}
+            {% endif %}
+            <a class="ms-2" href="{{ alerts.notification_url }}">{{ __('Notification and recipients', 'renewalplan') }}</a>
+            · <a href="{{ alerts.cron_url }}">{{ __('Automatic action', 'renewalplan') }}</a>
+        </div>
+    {% endif %}
+
+    {# Counters: click to filter by status #}
+    <div class="row g-3 mb-3">
+        {% for status, label in status_labels %}
+            {% set color = status_colors[status] %}
+            {% set active = filters.status == status %}
+            <div class="col-6 col-lg">
+                <a class="card card-link card-sm text-reset h-100 {{ active ? 'border-' ~ color ~ ' border-2' : '' }}"
+                   href="{{ base_url }}?{{ filters|merge({'status': active ? '' : status})|url_encode }}">
+                    <div class="card-body d-flex align-items-center gap-3">
+                        <span class="avatar bg-{{ color }} text-{{ color }}-fg">
+                            <i class="{{ status_icons[status] }} fs-2"></i>
+                        </span>
+                        <div>
+                            <div class="fs-1 fw-bold lh-1">{{ counters[status] }}</div>
+                            <div class="text-muted">
+                                {{ label }}
+                                {% if status == 'soon' %}
+                                    <small>({{ _n('%d day', '%d days', warning_days, 'renewalplan')|format(warning_days) }})</small>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        {% endfor %}
+    </div>
+
+    {# Filters #}
+    <form method="get" action="{{ base_url }}" class="card mb-3">
+        <div class="card-body">
+            <div class="row g-2 align-items-end">
+                <div class="col-12 col-md-5">
+                    <label class="form-label" for="renewalplan_license_q">{{ __('Search') }}</label>
+                    <div class="input-icon">
+                        <span class="input-icon-addon"><i class="ti ti-search"></i></span>
+                        <input type="search" class="form-control" id="renewalplan_license_q" name="q" value="{{ filters.q }}"
+                               maxlength="100" placeholder="{{ __('Software, license, serial, entity…', 'renewalplan') }}">
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label" for="renewalplan_license_type">{{ license_type_label }}</label>
+                    <select class="form-select" id="renewalplan_license_type" name="type">
+                        <option value="0">{{ __('All', 'renewalplan') }}</option>
+                        {% for id, name in types %}
+                            <option value="{{ id }}" {{ filters.type == id ? 'selected' }}>{{ name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label" for="renewalplan_license_status">{{ __('Status', 'renewalplan') }}</label>
+                    <select class="form-select" id="renewalplan_license_status" name="status">
+                        <option value="">{{ __('All', 'renewalplan') }}</option>
+                        {% for status, label in status_labels %}
+                            <option value="{{ status }}" {{ filters.status == status ? 'selected' }}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-12 col-md-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary flex-fill">
+                        <i class="ti ti-filter me-1"></i>{{ __('Filter', 'renewalplan') }}
+                    </button>
+                    <a class="btn btn-outline-secondary" href="{{ base_url }}" title="{{ __('Clear filters', 'renewalplan') }}">
+                        <i class="ti ti-x"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </form>
+
+    {# Licenses, the soonest expiry first #}
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">
+                {{ _n('%d license', '%d licenses', rows|length, 'renewalplan')|format(rows|length) }}
+                {% if rows|length != total %}
+                    <small class="text-muted fw-normal">({{ __('of %d', 'renewalplan')|format(total) }})</small>
+                {% endif %}
+            </h3>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm table-vcenter card-table mb-0">
+                <thead>
+                    <tr>
+                        <th>{{ __('Status', 'renewalplan') }}</th>
+                        <th>{{ _n('Software', 'Software', 1) }}</th>
+                        <th>{{ _n('License', 'Licenses', 1) }}</th>
+                        <th>{{ license_type_label }}</th>
+                        <th>{{ __('Serial number') }}</th>
+                        <th class="text-end">{{ __('In use / Number', 'renewalplan') }}</th>
+                        <th class="text-end">{{ __('Cost', 'renewalplan') }}</th>
+                        <th>{{ __('Expiration') }}</th>
+                        <th>{{ __('Remaining', 'renewalplan') }}</th>
+                        <th>{{ _n('Entity', 'Entities', 1) }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in rows %}
+                        {% set color = status_colors[row.status] %}
+                        <tr class="table-{{ color }}">
+                            <td class="text-nowrap">
+                                <span class="badge bg-{{ color }} text-{{ color }}-fg">
+                                    <i class="{{ status_icons[row.status] }}"></i>
+                                    {{ status_labels[row.status] }}
+                                </span>
+                            </td>
+                            <td>
+                                {% if row.software_url %}
+                                    <a href="{{ row.software_url }}" class="fw-bold">{{ row.software }}</a>
+                                {% endif %}
+                            </td>
+                            <td><a href="{{ row.license_url }}">{{ row.name ?: ('(' ~ row.id ~ ')') }}</a></td>
+                            <td>{{ row.type }}</td>
+                            <td>{{ row.serial }}</td>
+                            <td class="text-end text-nowrap {{ row.number >= 0 and row.assigned > row.number ? 'text-danger fw-bold' : '' }}">
+                                {{ row.assigned }} / {{ row.number_text }}
+                            </td>
+                            <td class="text-end text-nowrap">{{ row.cost_text }}</td>
+                            <td class="text-nowrap">{{ row.expire_text }}</td>
+                            <td class="text-nowrap">{{ row.remaining }}</td>
+                            <td class="small">{{ row.entity }}</td>
+                        </tr>
+                    {% else %}
+                        <tr>
+                            <td colspan="10" class="text-center text-muted py-4">{{ __('No license matches the filters.', 'renewalplan') }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

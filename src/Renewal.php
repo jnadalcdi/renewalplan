@@ -95,7 +95,7 @@ final class Renewal extends CommonGLPI
 
     public static function getMenuName(): string
     {
-        return self::getTypeName();
+        return __('Computer renewal plan', 'renewalplan');
     }
 
     public static function getIcon(): string

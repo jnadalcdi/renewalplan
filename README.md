@@ -1,13 +1,13 @@
 # Renewal Plan — plugin de GLPI para la renovación de equipos
 
-**Renewal Plan** es un plugin para [GLPI](https://glpi-project.org/) 11 que ayuda a planificar la renovación del parque de ordenadores. Calcula cuándo toca sustituir cada equipo a partir de su **fecha de compra** y del **periodo de renovación** de su área de uso, y muestra un panel con los equipos caducados, los que caducan pronto y los que están al día.
+**Renewal Plan** es un plugin para [GLPI](https://glpi-project.org/) 11 que ayuda a planificar la renovación del parque de ordenadores y de las licencias de software. Calcula cuándo toca sustituir cada equipo a partir de su **fecha de compra** y del **periodo de renovación** de su área de uso, y muestra un panel con los equipos caducados, los que caducan pronto y los que están al día.
 
 ## Qué hace
 
 - **Áreas de uso** (oficina, oficina técnica, producción…), cada una con su periodo de renovación en años.
 - **Excepciones por tipo de ordenador**: un tipo concreto dentro de un área puede tener otro periodo (por ejemplo, portátiles de producción cada 3 años en vez de 5).
 - **Asignación de área** desde la pestaña *Renovación* de cada ordenador o, en bloque, con la acción masiva *Asignar área de uso* del listado de ordenadores.
-- **Panel *Activos > Plan de renovación*** con cada equipo clasificado por colores:
+- **Panel *Activos > Plan de renovación de ordenadores*** con cada equipo clasificado por colores:
   - 🔴 **Caducado**: ya ha superado su fecha de renovación.
   - 🟠 **Caduca pronto**: dentro del margen de aviso (12 meses por defecto).
   - 🟢 **Al día**.
@@ -22,6 +22,12 @@
 - **Configuración** (*Configuración > General > Plan de renovación*): meses de aviso y estados de GLPI que se excluyen del plan (por ejemplo, equipos dados de baja).
 
 La fecha de compra se toma de la **información financiera** de GLPI, por lo que para ver el panel hacen falta permisos de lectura sobre *Ordenadores* y sobre *Información financiera*. Para modificar la configuración hace falta permiso de actualización sobre *Configuración*.
+
+
+## Plan de renovación de licencias
+
+- **Panel *Activos > Plan de renovación de licencias***: las licencias de software de GLPI con su fecha de caducidad, las más urgentes primero: 🔴 **Vencida**, 🟠 **Vence pronto** (30 días por defecto, configurable), 🟢 **Al día** y ⚪ **Sin fecha de vencimiento**. Con contadores, búsqueda, filtro por tipo de licencia y estado, uso (asignadas / cantidad) y coste.
+- **Aviso por correo**: una acción automática diaria (*Plan de renovación: aviso por correo de las licencias a punto de vencer*) envía, por entidad, las licencias que entran en el plazo de aviso o que han vencido. Cada licencia se avisa una vez al entrar en el plazo y otra al vencer; si se renueva (nueva fecha de caducidad), se vuelve a avisar. La notificación (*Renewal plan - licenses about to expire*) se envía a los administradores y sus destinatarios se pueden cambiar en *Configuración > Notificaciones*. Requiere tener activadas las notificaciones por correo de GLPI.
 
 ## Requisitos
 

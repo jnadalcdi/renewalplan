@@ -142,6 +142,24 @@
             <p class="text-muted mb-0">
                 {{ __('Computers whose renewal date falls within this period are shown in orange.', 'renewalplan') }}
             </p>
+
+            {{ fields.smallTitle(__('Licenses', 'renewalplan'), 'ti ti-license') }}
+
+            {{ fields.numberField('license_warning_days', config.license_warning_days, __('Warn before the expiry of a license (days)', 'renewalplan'), {
+                'min': license_days_min,
+                'max': license_days_max,
+                'step': 1,
+                'required': true,
+            }) }}
+
+            <p class="text-muted mb-1">
+                {{ __('Licenses that expire within this period are shown in orange and e-mailed once (and once more when they expire).', 'renewalplan') }}
+            </p>
+            <p class="mb-0 small">
+                <i class="ti {{ license_alerts.use_notifications and license_alerts.notification_active and license_alerts.cron_active ? 'ti-mail-check text-success' : 'ti-mail-off text-danger' }} me-1"></i>
+                <a href="{{ license_alerts.notification_url }}">{{ __('Notification and recipients', 'renewalplan') }}</a>
+                · <a href="{{ license_alerts.cron_url }}">{{ __('Automatic action', 'renewalplan') }}</a>
+            </p>
         </div>
 
         <div class="card-footer">
