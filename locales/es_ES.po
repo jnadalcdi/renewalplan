@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: renewalplan 0.15.0\n"
+"Project-Id-Version: renewalplan 0.16.0\n"
 "Language: es_ES\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -510,3 +510,18 @@ msgstr "Ya existe un filtro guardado con ese nombre."
 
 msgid "You are not allowed to change this saved filter."
 msgstr "No tienes permiso para cambiar este filtro guardado."
+
+msgid "List of computers"
+msgstr "Lista de equipos"
+
+msgid "Print in one PDF:"
+msgstr "Imprimir en un mismo PDF:"
+
+msgid "with the list filters"
+msgstr "con los filtros de la lista"
+
+msgid "Paper:"
+msgstr "Papel:"
+
+msgid "Tick at least one part to print."
+msgstr "Marca al menos una parte para imprimir."

@@ -13,12 +13,13 @@
   - 🟢 **Al día**.
   - ⚪ **Faltan datos**: sin fecha de compra o sin área asignada.
   Incluye filtros (varias áreas y tipos a la vez) y una matriz de equipos por área y tipo para ver de un vistazo dónde se concentran las sustituciones.
-- **Pestaña *Resúmenes***: la matriz por área y tipo, el **parque por tipo de ordenador** y el **parque por área de uso**: cuántos equipos hay en cada línea, cuántos están caducados, cuántos caducan pronto y cuántos están marcados para renovar, con su porcentaje. Se pueden marcar varias líneas (por ejemplo, torres y portátiles) para ver su suma, y se pueden imprimir juntos en un mismo PDF los recuadros que elijas.
+- **Pestaña *Resúmenes***: la matriz por área y tipo, el **parque por tipo de ordenador** y el **parque por área de uso**: cuántos equipos hay en cada línea, cuántos están caducados, cuántos caducan pronto y cuántos están marcados para renovar, con su porcentaje. Se pueden marcar varias líneas (por ejemplo, torres y portátiles) para ver su suma.
 - **Edición directa en la tabla** del área de uso, tipo, ubicación, usuario y fecha de compra. La tabla se abre en modo lectura; el botón *Editar tabla* activa la edición. Cada cambio se guarda al momento y la fila recalcula su fecha de renovación y su color.
 - **Marca "Renovar"** (en modo edición): una casilla por equipo para elegir cuáles se van a renovar (por ejemplo, de entre los caducados), con filtro "Solo a renovar" para verlos, imprimirlos o exportarlos, y un botón para quitar todas las marcas al terminar.
 - **Filtros guardados**, comunes para todos los usuarios: se guardan los filtros y el orden actuales con un nombre (por ejemplo, "CPD torres y portátiles") y se aplican con un clic desde un botón. Cualquiera puede crearlos; solo quien lo creó o un administrador puede actualizarlos, renombrarlos o eliminarlos. Cada usuario puede elegir uno para que se le abra por defecto.
 - **Orden por varias columnas**: en el formulario de filtros, "Ordenar por" y "Luego por" (hasta tres niveles, ascendente o descendente). También con clic en las cabeceras (Mayús + clic añade un nivel).
-- **Exportación** de la lista filtrada a CSV (Excel) y a **PDF para imprimir**, en A4 o A3, vertical o apaisado, con las columnas que cada usuario elija y guarde (*Columnas de informes*).
+- **Exportación** de la lista filtrada a CSV (Excel), con las columnas que cada usuario elija y guarde (*Columnas de informes*).
+- **Imprimir (PDF)**, desde un único botón arriba: se marca qué sale en el mismo PDF (la lista con sus filtros, la matriz por área y tipo, el parque por tipo y el parque por área, con las líneas marcadas en los recuadros) y se elige el papel: A4 o A3, vertical o apaisado.
 - **Configuración** (*Configuración > General > Plan de renovación*): meses de aviso y estados de GLPI que se excluyen del plan (por ejemplo, equipos dados de baja).
 
 La fecha de compra se toma de la **información financiera** de GLPI, por lo que para ver el panel hacen falta permisos de lectura sobre *Ordenadores* y sobre *Información financiera*. Para modificar la configuración hace falta permiso de actualización sobre *Configuración*.

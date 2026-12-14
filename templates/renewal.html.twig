@@ -64,21 +64,38 @@
                 </div>
             </form>
         </div>
+        {# Print: the list and/or summaries in one PDF #}
         <div class="dropdown">
-            <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+            <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown"
+                    data-bs-auto-close="outside" aria-expanded="false">
                 <i class="ti ti-file-type-pdf"></i>
                 <span>{{ __('Print (PDF)', 'renewalplan') }}</span>
             </button>
-            <ul class="dropdown-menu dropdown-menu-end">
-                {% for option in pdf_options %}
-                    <li>
-                        <a class="dropdown-item" target="_blank" rel="noopener"
+            <div class="dropdown-menu dropdown-menu-end p-3" style="min-width: 19rem" data-renewalplan-print
+                 data-error="{{ __('Tick at least one part to print.', 'renewalplan') }}">
+                <div class="small text-muted mb-2">{{ __('Print in one PDF:', 'renewalplan') }}</div>
+                {% for report, title in pdf_reports %}
+                    <label class="form-check mb-1">
+                        <input type="checkbox" class="form-check-input" value="{{ report }}" data-renewalplan-report
+                               {{ report == 'list' ? 'checked' }}>
+                        <span class="form-check-label">
+                            {{ title }}
+                            {% if report == 'list' %}
+                                <small class="text-muted">({{ __('with the list filters', 'renewalplan') }})</small>
+                            {% endif %}
+                        </span>
+                    </label>
+                {% endfor %}
+                <div class="small text-muted mt-2 mb-1">{{ __('Paper:', 'renewalplan') }}</div>
+                <div class="d-grid gap-1">
+                    {% for option in pdf_options %}
+                        <a class="btn btn-sm btn-outline-primary text-start" target="_blank" rel="noopener" data-renewalplan-print-pdf
                            href="{{ base_url }}?{{ filters|merge({'export': 'pdf', 'format': option.format, 'orientation': option.orientation})|url_encode }}">
                             <i class="{{ option.icon }} me-2"></i>{{ option.label }}
                         </a>
-                    </li>
-                {% endfor %}
-            </ul>
+                    {% endfor %}
+                </div>
+            </div>
         </div>
         {% if can_config %}
             <a class="btn btn-outline-secondary" href="{{ config_url }}">
@@ -456,36 +473,6 @@
                 {{ __('Whole park: the filters of the list do not apply here.', 'renewalplan') }}
             </p>
 
-            {# Print several summaries together in one PDF #}
-            <div class="card card-body py-2 mb-3 d-flex flex-row flex-wrap align-items-center gap-3" data-renewalplan-summaries-print>
-                <span class="fw-bold"><i class="ti ti-printer me-1"></i>{{ __('Print summaries:', 'renewalplan') }}</span>
-                {% for report, label in {
-                    'matrix': __('Summary by area and type', 'renewalplan'),
-                    'type': __('Park by computer type', 'renewalplan'),
-                    'area': __('Park by area of use', 'renewalplan'),
-                } %}
-                    <label class="form-check form-check-inline mb-0">
-                        <input type="checkbox" class="form-check-input" value="{{ report }}" checked data-renewalplan-report>
-                        <span class="form-check-label">{{ label }}</span>
-                    </label>
-                {% endfor %}
-                <div class="dropdown ms-auto">
-                    <button type="button" class="btn btn-sm btn-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
-                        <i class="ti ti-file-type-pdf me-1"></i>PDF
-                    </button>
-                    <ul class="dropdown-menu dropdown-menu-end">
-                        {% for option in pdf_options %}
-                            <li>
-                                <a class="dropdown-item" target="_blank" rel="noopener" data-renewalplan-summaries-pdf
-                                   data-error="{{ __('Tick at least one summary to print.', 'renewalplan') }}"
-                                   href="{{ base_url }}?{{ {'export': 'pdf', 'report': 'summaries', 'format': option.format, 'orientation': option.orientation}|url_encode }}">
-                                    <i class="{{ option.icon }} me-2"></i>{{ option.label }}
-                                </a>
-                            </li>
-                        {% endfor %}
-                    </ul>
-                </div>
-            </div>
             {# Summary: computers per area of use (rows) and computer type (columns) #}
             {% if matrix.total > 0 %}
                 <div class="card mb-3">

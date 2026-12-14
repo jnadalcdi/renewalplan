@@ -236,17 +236,17 @@ $(() => {
     });
 });
 
-// Print summaries: chosen boxes (remembered) and the ticked lines of the park boxes
+// Print (PDF) menu: chosen parts (remembered) and the ticked lines of the park boxes
 $(() => {
-    const bar = document.querySelector('[data-renewalplan-summaries-print]');
-    if (!bar) {
+    const panel = document.querySelector('[data-renewalplan-print]');
+    if (!panel) {
         return;
     }
-    const storageKey = 'renewalplan.summaries.print';
-    const checks     = [...bar.querySelectorAll('[data-renewalplan-report]')];
+    const storageKey = 'renewalplan.print.parts';
+    const checks     = [...panel.querySelectorAll('[data-renewalplan-report]')];
     try {
         const saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
-        if (Array.isArray(saved)) {
+        if (Array.isArray(saved) && saved.length > 0) {
             checks.forEach((check) => {
                 check.checked = saved.includes(check.value);
             });
@@ -254,7 +254,7 @@ $(() => {
     } catch (e) {
         // nothing remembered
     }
-    bar.addEventListener('change', () => {
+    panel.addEventListener('change', () => {
         try {
             localStorage.setItem(storageKey, JSON.stringify(checks.filter((c) => c.checked).map((c) => c.value)));
         } catch (e) {
@@ -262,15 +262,15 @@ $(() => {
         }
     });
 
-    bar.addEventListener('click', (event) => {
-        const link = event.target instanceof Element && event.target.closest('[data-renewalplan-summaries-pdf]');
+    panel.addEventListener('click', (event) => {
+        const link = event.target instanceof Element && event.target.closest('[data-renewalplan-print-pdf]');
         if (!link) {
             return;
         }
         const reports = checks.filter((c) => c.checked).map((c) => c.value);
         if (reports.length === 0) {
             event.preventDefault();
-            showRenewalplanError(link.dataset.error);
+            showRenewalplanError(panel.dataset.error);
             return;
         }
         const url = new URL(link.href, window.location.href);
