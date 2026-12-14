@@ -78,7 +78,7 @@ final class Renewal extends CommonGLPI
     private const SESSION_PAGE_SIZE = 'plugin_renewalplan_page_size';
 
     /** Sortable columns of the list (sort=area,-expiry: several levels, "-" = descending). */
-    private const SORTS = ['review', 'status', 'name', 'area', 'type', 'location', 'user', 'serial', 'buy_date', 'expiry'];
+    private const SORTS = ['review', 'status', 'name', 'area', 'type', 'location', 'user', 'serial', 'buy_date', 'age', 'expiry'];
 
     /** Maximum number of sort levels. */
     private const SORT_LEVELS = 4;
@@ -693,6 +693,7 @@ final class Renewal extends CommonGLPI
                 'renewal_years' => $years,
                 'years_source'  => $period['source'],
                 'buy_date'      => $data['buy_date'] !== null ? substr((string) $data['buy_date'], 0, 10) : null,
+                'age'           => self::computeAge($data['buy_date'], $today),
                 'expiry'        => $computed['expiry'],
                 'status'        => $computed['status'],
                 'months_left'   => $computed['months_left'],
@@ -705,6 +706,23 @@ final class Renewal extends CommonGLPI
         }
 
         return $rows;
+    }
+
+    /**
+     * Whole years from the purchase date to today (null without purchase date).
+     */
+    public static function computeAge(?string $buy_date, DateTimeImmutable $today): ?int
+    {
+        if (empty($buy_date)) {
+            return null;
+        }
+        try {
+            $bought = new DateTimeImmutable(substr($buy_date, 0, 10));
+        } catch (\Exception) {
+            return null;
+        }
+
+        return $bought > $today ? 0 : $bought->diff($today)->y;
     }
 
     private static function describeMissing(bool $has_area, bool $has_buy_date): string
@@ -757,6 +775,7 @@ final class Renewal extends CommonGLPI
         return [
             'expiry'   => __('Renewal date', 'renewalplan'),
             'buy_date' => __('Date of purchase'),
+            'age'      => __('Age (years)', 'renewalplan'),
             'area'     => Area::getTypeName(1),
             'type'     => ComputerType::getTypeName(1),
             'status'   => __('Status', 'renewalplan'),
@@ -1232,6 +1251,7 @@ final class Renewal extends CommonGLPI
             __('Serial number'),
             __('Inventory number'),
             __('Date of purchase'),
+            __('Age (years)', 'renewalplan'),
             __('Renewal date', 'renewalplan'),
             __('Remaining', 'renewalplan'),
             __('Missing data', 'renewalplan'),
@@ -1250,6 +1270,7 @@ final class Renewal extends CommonGLPI
                 $row['serial'],
                 $row['otherserial'],
                 $row['buy_date'] ?? '',
+                $row['age'] ?? '',
                 $row['expiry'] ?? '',
                 $row['remaining'],
                 $row['missing'],
@@ -1317,14 +1338,15 @@ final class Renewal extends CommonGLPI
         // Same columns as the list on screen: column => width (%)
         $columns = [
             [__('To renew', 'renewalplan'), 5],
-            [__('Status', 'renewalplan'), 10],
+            [__('Status', 'renewalplan'), 9],
             [__('Name'), 12],
             [Area::getTypeName(1), 9],
             [ComputerType::getTypeName(1), 8],
-            [Location::getTypeName(1), 13],
-            [__('User'), 12],
-            [__('Serial number'), 9],
+            [Location::getTypeName(1), 12],
+            [__('User'), 11],
+            [__('Serial number'), 8],
             [__('Date of purchase'), 7],
+            [__('Age (years)', 'renewalplan'), 4],
             [__('Renewal date', 'renewalplan'), 7],
             [__('Remaining', 'renewalplan'), 8],
         ];
@@ -1359,6 +1381,7 @@ final class Renewal extends CommonGLPI
                 htmlescape($row['user']),
                 htmlescape($row['serial']),
                 $row['buy_date'] !== null ? htmlescape(Html::convDate($row['buy_date'])) : '—',
+                $row['age'] !== null ? (string) $row['age'] : '—',
                 '<b>' . ($row['expiry'] !== null ? htmlescape(Html::convDate($row['expiry'])) : '—') . '</b>',
                 htmlescape($row['remaining']),
             ];

@@ -85,6 +85,7 @@
             {{ row.buy_date_display ?: '—' }}
         {% endif %}
     </td>
+    <td class="text-end">{{ row.age ?? '—' }}</td>
     <td class="text-nowrap fw-bold">{{ row.expiry_display ?: '—' }}</td>
     <td class="text-nowrap">{{ row.remaining }}</td>
 </tr>
