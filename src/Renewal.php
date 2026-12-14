@@ -1626,14 +1626,18 @@ final class Renewal extends CommonGLPI
 
         // One table per block (one block without title if not split)
         foreach (self::groupRows($data['rows'], $group) as $block) {
-            if ($block['label'] !== '') {
-                $html .= '<h4 style="background-color:#e7eef8;">' . htmlescape($block['label'])
-                    . ' <span style="font-weight:normal;">(' . htmlescape(sprintf(
-                        _n('%d computer', '%d computers', count($block['rows']), 'renewalplan'),
-                        count($block['rows']),
-                    )) . ')</span></h4>';
+            // A block starts on the next page if it does not fit in what is
+            // left of this one (nobr), with its title in the table header so
+            // it moves with it (and is repeated if the block is longer than a page)
+            $titled = $block['label'] !== '';
+            $html  .= '<table border="1" cellpadding="2"' . ($titled ? ' nobr="true"' : '') . '><thead>';
+            if ($titled) {
+                $html .= '<tr style="background-color:#c9d8ee;"><th colspan="' . count($columns) . '" width="100%">'
+                    . '<b>' . htmlescape($block['label']) . '</b> ('
+                    . htmlescape(sprintf(_n('%d computer', '%d computers', count($block['rows']), 'renewalplan'), count($block['rows'])))
+                    . ')</th></tr>';
             }
-            $html .= '<table border="1" cellpadding="2"><thead><tr style="background-color:#dee2e6;font-weight:bold;">';
+            $html .= '<tr style="background-color:#dee2e6;font-weight:bold;">';
             foreach ($columns as $column) {
                 $html .= '<th width="' . $column['width'] . '%">' . htmlescape($column['label']) . '</th>';
             }
