@@ -37,6 +37,7 @@ use GlpiPlugin\Renewalplan\ComputerArea;
 use GlpiPlugin\Renewalplan\Config;
 use GlpiPlugin\Renewalplan\ReviewMark;
 use GlpiPlugin\Renewalplan\SavedFilter;
+use GlpiPlugin\Renewalplan\SavedReport;
 use GlpiPlugin\Renewalplan\UserPreference;
 
 /** Itemtype of the 0.1.x "renewal category" dropdown, renamed to Area in 0.3.0. */
@@ -85,6 +86,7 @@ function plugin_renewalplan_install(): bool
     ReviewMark::install();
     UserPreference::install();
     SavedFilter::install(); // after UserPreference: moves the default filters there
+    SavedReport::install();
 
     // 0.2.x periods per computer type, replaced by areas of use
     $DB->dropTable('glpi_plugin_renewalplan_typeperiods', true);
@@ -149,6 +151,7 @@ function plugin_renewalplan_uninstall(): bool
             ComputerArea::getTable(),
             ReviewMark::getTable(),
             SavedFilter::getTable(),
+            SavedReport::getTable(),
             UserPreference::getTable(),
             Area::getTable(),
             // older versions

@@ -424,6 +424,90 @@ $(() => {
     });
 });
 
+// Saved reports: configurator (new / edit) and delete
+$(() => {
+    const form = document.querySelector('[data-renewalplan-report-form]');
+    if (!form) {
+        return;
+    }
+    const modal = form.closest('.modal');
+    const title = modal.querySelector('.modal-title');
+
+    // Fill the form: the report being edited, or a new one with the columns
+    // chosen by the user and the active saved filter, if any
+    modal.addEventListener('show.bs.modal', (event) => {
+        const button = event.relatedTarget instanceof Element ? event.relatedTarget.closest('[data-renewalplan-report-edit]') : null;
+        let report   = null;
+        try {
+            report = button ? JSON.parse(button.dataset.renewalplanReportEdit) : null;
+        } catch (e) {
+            report = null;
+        }
+        let columns  = [];
+        try {
+            columns = report ? report.columns : JSON.parse(form.dataset.defaultColumns || '[]');
+        } catch (e) {
+            columns = [];
+        }
+        title.textContent         = report ? form.dataset.titleEdit : form.dataset.titleNew;
+        form.elements.id.value    = report ? report.id : 0;
+        form.elements.name.value  = report ? report.name : '';
+        form.elements.filter.value = String(report ? report.filter : (form.dataset.activeFilter || 0));
+        if (form.elements.filter.selectedIndex < 0) {
+            form.elements.filter.value = '0';
+        }
+        form.elements.paper.value = report ? report.paper : 'A4-L';
+        form.querySelectorAll('input[name="columns[]"]').forEach((check) => {
+            check.checked = columns.includes(check.value);
+        });
+    });
+    modal.addEventListener('shown.bs.modal', () => form.elements.name.focus());
+
+    form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const columns = [...form.querySelectorAll('input[name="columns[]"]:checked')].map((check) => check.value);
+        if (columns.length === 0) {
+            showRenewalplanError(form.dataset.empty);
+            return;
+        }
+        $.ajax({
+            url: form.dataset.renewalplanReportForm,
+            type: 'POST',
+            dataType: 'json',
+            data: {
+                action: 'save',
+                id: form.elements.id.value,
+                name: form.elements.name.value.trim(),
+                filter: form.elements.filter.value,
+                paper: form.elements.paper.value,
+                columns,
+            },
+        }).done(() => {
+            window.location.reload();
+        }).fail((xhr) => {
+            showRenewalplanError(xhr.responseJSON?.error || form.dataset.error);
+        });
+    });
+
+    document.addEventListener('click', (event) => {
+        const button = event.target instanceof Element && event.target.closest('[data-renewalplan-report-delete]');
+        if (!button || !window.confirm(button.dataset.confirm)) {
+            return;
+        }
+        const menu = button.closest('[data-renewalplan-saved-reports]');
+        $.ajax({
+            url: menu.dataset.renewalplanSavedReports,
+            type: 'POST',
+            dataType: 'json',
+            data: {action: 'delete', id: button.dataset.renewalplanReportDelete},
+        }).done(() => {
+            window.location.reload();
+        }).fail((xhr) => {
+            showRenewalplanError(xhr.responseJSON?.error || menu.dataset.error);
+        });
+    });
+});
+
 // Renewal plan filters: several areas / types, with GLPI's select2 when available
 $(() => {
     if (typeof $.fn.select2 !== 'function') {

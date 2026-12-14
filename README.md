@@ -20,6 +20,7 @@
 - **Orden por varias columnas**: en el formulario de filtros, "Ordenar por" y "Luego por" (hasta tres niveles, ascendente o descendente). También con clic en las cabeceras (Mayús + clic añade un nivel).
 - **Exportación** de la lista filtrada a CSV (Excel), con las columnas que cada usuario elija y guarde (*Columnas de informes*).
 - **Imprimir (PDF)**, desde el botón de arriba, según la pestaña abierta: en *Lista*, la lista con sus filtros y orden (si es un filtro guardado, el título es su nombre, que también va en el nombre del fichero); en *Resúmenes*, los recuadros que marques (matriz por área y tipo, parque por tipo, parque por área, con las líneas marcadas) juntos en un mismo PDF. Papel A4 o A3, vertical o apaisado.
+- **Informes guardados** (compartidos por todos los usuarios): un configurador para guardar con un nombre un filtro guardado (o todos los equipos), las columnas y el papel, e imprimirlo en PDF o exportarlo a CSV con un clic. El informe sigue al filtro: si se actualiza el filtro guardado, el informe cambia; su nombre es el título del PDF. Lo cambia o borra quien lo creó o quien puede configurar GLPI.
 - **Configuración** (*Configuración > General > Plan de renovación*): meses de aviso y estados de GLPI que se excluyen del plan (por ejemplo, equipos dados de baja).
 
 La fecha de compra se toma de la **información financiera** de GLPI, por lo que para ver el panel hacen falta permisos de lectura sobre *Ordenadores* y sobre *Información financiera*. Para modificar la configuración hace falta permiso de actualización sobre *Configuración*.

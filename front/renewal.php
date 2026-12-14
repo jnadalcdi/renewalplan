@@ -33,6 +33,7 @@
 
 use GlpiPlugin\Renewalplan\Renewal;
 use GlpiPlugin\Renewalplan\SavedFilter;
+use GlpiPlugin\Renewalplan\SavedReport;
 
 // Renewal plan dashboard (Assets > Renewal plan).
 if (!Renewal::canView()) {
@@ -47,6 +48,20 @@ if ($params === []) {
 }
 
 $filters = Renewal::getFilters(Renewal::applyRememberedPageSize($params));
+
+// Saved report: the filters of its saved filter (or every computer), its
+// columns and paper, its name as title
+if (in_array($_GET['export'] ?? '', ['pdf', 'csv'], true) && isset($_GET['savedreport'])) {
+    $report = SavedReport::getReport(is_scalar($_GET['savedreport']) ? (int) $_GET['savedreport'] : 0);
+    if ($report === null || $report['filter_missing']) {
+        throw new Glpi\Exception\Http\NotFoundHttpException();
+    }
+    $report_filters = Renewal::getFilters($report['filters']);
+
+    return $_GET['export'] === 'csv'
+        ? Renewal::getCsvResponse($report_filters, $report)
+        : Renewal::getPdfResponse($report_filters, ['list'], $report['orientation'], $report['format'], [], $report);
+}
 
 if (($_GET['export'] ?? '') === 'csv') {
     return Renewal::getCsvResponse($filters);
