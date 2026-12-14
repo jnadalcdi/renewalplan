@@ -773,6 +773,9 @@ final class Renewal extends CommonGLPI
             'page'             => $data['page'],
             'page_sizes'       => self::PAGE_SIZES,
             'pdf_options'      => self::getPdfOptions(),
+            'saved_filters'    => self::getSavedFiltersForDisplay($filters),
+            'filters_url'      => self::getUpdateURL('filters.php'),
+            'current_query'    => http_build_query(SavedFilter::extract($filters)),
             'pages'            => $data['pages'],
             'base_url'         => self::getSearchURL(),
             'can_config'       => Session::haveRight('config', UPDATE),
@@ -867,14 +870,40 @@ final class Renewal extends CommonGLPI
     }
 
     /**
-     * URL of the inline edit endpoint (ajax/update.php).
+     * URL of an AJAX endpoint of the plugin (ajax/update.php by default).
      */
-    public static function getUpdateURL(): string
+    public static function getUpdateURL(string $file = 'update.php'): string
     {
         /** @var array<string, mixed> $CFG_GLPI */
         global $CFG_GLPI;
 
-        return $CFG_GLPI['root_doc'] . '/plugins/renewalplan/ajax/update.php';
+        return $CFG_GLPI['root_doc'] . '/plugins/renewalplan/ajax/' . $file;
+    }
+
+    /**
+     * Saved filters of the user as buttons: link query and whether they are applied now.
+     *
+     * @param array<string, mixed> $filters current filters
+     *
+     * @return array<int, array{id: int, name: string, query: string, is_default: bool, active: bool}>
+     */
+    private static function getSavedFiltersForDisplay(array $filters): array
+    {
+        $current = SavedFilter::extract($filters);
+        $list    = [];
+        foreach (SavedFilter::getForCurrentUser() as $saved) {
+            // Sanitize again: the filters may have been saved by an older version
+            $stored = SavedFilter::extract(self::getFilters($saved['filters']));
+            $list[] = [
+                'id'         => $saved['id'],
+                'name'       => $saved['name'],
+                'query'      => http_build_query($stored),
+                'is_default' => $saved['is_default'],
+                'active'     => $stored == $current,
+            ];
+        }
+
+        return $list;
     }
 
     /**

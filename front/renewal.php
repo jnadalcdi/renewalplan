@@ -32,13 +32,21 @@
  */
 
 use GlpiPlugin\Renewalplan\Renewal;
+use GlpiPlugin\Renewalplan\SavedFilter;
 
 // Renewal plan dashboard (Assets > Renewal plan).
 if (!Renewal::canView()) {
     throw new Glpi\Exception\Http\AccessDeniedHttpException();
 }
 
-$filters = Renewal::getFilters(Renewal::applyRememberedPageSize($_GET));
+// Opened from the menu (no parameter): default saved filter of the user, if any.
+// "Clear filters" links with ?clear=1 so it really shows everything.
+$params = $_GET;
+if ($params === []) {
+    $params = SavedFilter::getDefaultParams() ?? [];
+}
+
+$filters = Renewal::getFilters(Renewal::applyRememberedPageSize($params));
 
 if (($_GET['export'] ?? '') === 'csv') {
     return Renewal::getCsvResponse($filters);

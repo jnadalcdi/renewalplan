@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: renewalplan 0.9.0\n"
+"Project-Id-Version: renewalplan 0.10.0\n"
 "Language: es_ES\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -385,3 +385,34 @@ msgstr "Parque por área de uso"
 
 msgid "In each cell: total (expired / expiring soon)"
 msgstr "En cada celda: total (caducados / caducan pronto)"
+
+msgid "Saved filter"
+msgid_plural "Saved filters"
+msgstr[0] "Filtro guardado"
+msgstr[1] "Filtros guardados"
+
+#, php-format
+msgid "The name is required and cannot exceed %d characters."
+msgstr "El nombre es obligatorio y no puede superar los %d caracteres."
+
+msgid "My filters:"
+msgstr "Mis filtros:"
+
+msgid "Opens by default"
+msgstr "Se abre por defecto"
+
+msgid "Do not open by default"
+msgstr "No abrir por defecto"
+
+msgid "Open by default"
+msgstr "Abrir por defecto"
+
+#, php-format
+msgid "Delete the saved filter \"%s\"?"
+msgstr "¿Eliminar el filtro guardado «%s»?"
+
+msgid "Name of the filter (e.g. Data center towers and laptops):"
+msgstr "Nombre del filtro (p. ej. CPD torres y portátiles):"
+
+msgid "Save current filters"
+msgstr "Guardar filtros actuales"

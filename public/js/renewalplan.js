@@ -8,6 +8,15 @@
 
 /* global $, glpi_toast_error */
 
+// Error message as a GLPI toast (alert if not available)
+const showRenewalplanError = (message) => {
+    if (typeof glpi_toast_error === 'function') {
+        glpi_toast_error(message);
+    } else {
+        window.alert(message);
+    }
+};
+
 // Setup tab: ask before deleting an area that still has computers
 document.addEventListener('change', (event) => {
     const checkbox = event.target;
@@ -21,13 +30,7 @@ document.addEventListener('change', (event) => {
 
 // Renewal plan list: inline edit of area of use, type and purchase date
 (() => {
-    const showError = (message) => {
-        if (typeof glpi_toast_error === 'function') {
-            glpi_toast_error(message);
-        } else {
-            window.alert(message);
-        }
-    };
+    const showError = showRenewalplanError;
 
     // Back to the value the field had when the row was rendered
     const isCheckbox = (field) => field instanceof HTMLInputElement && field.type === 'checkbox';
@@ -277,6 +280,46 @@ $(() => {
     if (button && !button.classList.contains('active') && window.bootstrap?.Tab) {
         window.bootstrap.Tab.getOrCreateInstance(button).show();
     }
+});
+
+// Saved filters: save the current filters under a name, delete, open by default
+$(() => {
+    const bar = document.querySelector('[data-renewalplan-saved-filters]');
+    if (!bar) {
+        return;
+    }
+    const send = (data) => $.ajax({
+        url: bar.dataset.renewalplanSavedFilters,
+        type: 'POST',
+        dataType: 'json',
+        data,
+    }).done(() => {
+        window.location.reload();
+    }).fail((xhr) => {
+        showRenewalplanError(xhr.responseJSON?.error || bar.dataset.error);
+    });
+
+    bar.addEventListener('click', (event) => {
+        if (!(event.target instanceof Element)) {
+            return;
+        }
+        if (event.target.closest('[data-renewalplan-filter-save]')) {
+            const button = event.target.closest('[data-renewalplan-filter-save]');
+            const name   = window.prompt(button.dataset.prompt, '');
+            if (name !== null && name.trim() !== '') {
+                send({action: 'save', name: name.trim(), query: bar.dataset.currentQuery});
+            }
+            return;
+        }
+        const item = event.target.closest('[data-renewalplan-filter-action]');
+        if (!item) {
+            return;
+        }
+        if (item.dataset.confirm && !window.confirm(item.dataset.confirm)) {
+            return;
+        }
+        send({action: item.dataset.renewalplanFilterAction, id: item.dataset.id});
+    });
 });
 
 // Renewal plan filters: several areas / types, with GLPI's select2 when available
