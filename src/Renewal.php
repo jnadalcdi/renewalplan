@@ -1086,6 +1086,41 @@ final class Renewal extends CommonGLPI
     }
 
     /**
+     * Saved reports for the "Saved reports" menu, with their print and
+     * export links and their settings in words.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private static function getSavedReportsForDisplay(): array
+    {
+        $base   = self::getSearchURL();
+        $labels = array_map(static fn(array $column): string => $column['label'], self::getReportColumns());
+        $list   = [];
+        foreach (SavedReport::getAll() as $report) {
+            $paper = sprintf(
+                '%s – %s',
+                $report['format'],
+                $report['orientation'] === 'L' ? __('Landscape', 'renewalplan') : __('Portrait', 'renewalplan'),
+            );
+            $list[] = $report + [
+                'pdf_url'      => $base . '?' . http_build_query(['export' => 'pdf', 'savedreport' => $report['id']]),
+                'csv_url'      => $base . '?' . http_build_query(['export' => 'csv', 'savedreport' => $report['id']]),
+                'paper'        => $paper,
+                'column_names' => implode(', ', array_map(static fn(string $key): string => $labels[$key], $report['columns'])),
+                'data'         => json_encode([
+                    'id'          => $report['id'],
+                    'name'        => $report['name'],
+                    'filter'      => $report['savedfilters_id'],
+                    'columns'     => $report['columns'],
+                    'paper'       => $report['format'] . '-' . $report['orientation'],
+                ]),
+            ];
+        }
+
+        return $list;
+    }
+
+    /**
      * HTML of one dashboard row, after an inline edit.
      * Null if the computer is no longer in the plan (other entity, excluded state...).
      */
