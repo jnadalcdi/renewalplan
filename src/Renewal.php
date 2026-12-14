@@ -936,7 +936,7 @@ final class Renewal extends CommonGLPI
             'sort_options'     => self::getSortLabels(),
             'sort_levels'      => self::getSortLevelsForForm($filters['sort']),
             'report_columns'   => self::getReportColumns(),
-            'chosen_columns'   => UserPreference::getReportColumns(),
+            'default_columns'  => self::DEFAULT_REPORT_COLUMNS,
             'saved_filters'    => self::getSavedFiltersForDisplay($filters),
             'saved_reports'    => self::getSavedReportsForDisplay(),
             'reports_url'      => self::getUpdateURL('reports.php'),
@@ -1076,67 +1076,13 @@ final class Renewal extends CommonGLPI
 
     /**
      * Start of the name of an exported file: "renewal-plan", then the name
-     * of the saved report or filter in ASCII, if any.
+     * of the saved report in ASCII.
      */
-    private static function getFileSlug(?string $name): string
+    private static function getFileSlug(string $name): string
     {
-        if ($name === null) {
-            return 'renewal-plan';
-        }
         $ascii = @iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $name);
 
         return 'renewal-plan-' . (trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower($ascii !== false ? $ascii : $name)), '-') ?: 'report');
-    }
-
-    /**
-     * Name of the saved filter whose filters are the given ones, if any.
-     *
-     * @param array<string, mixed> $filters
-     */
-    private static function getActiveSavedFilterName(array $filters): ?string
-    {
-        foreach (self::getSavedFiltersForDisplay($filters) as $saved) {
-            if ($saved['active']) {
-                return $saved['name'];
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * Saved reports for the "Saved reports" menu, with their print and
-     * export links and their settings in words.
-     *
-     * @return array<int, array<string, mixed>>
-     */
-    private static function getSavedReportsForDisplay(): array
-    {
-        $base   = self::getSearchURL();
-        $labels = array_map(static fn(array $column): string => $column['label'], self::getReportColumns());
-        $list   = [];
-        foreach (SavedReport::getAll() as $report) {
-            $paper = sprintf(
-                '%s – %s',
-                $report['format'],
-                $report['orientation'] === 'L' ? __('Landscape', 'renewalplan') : __('Portrait', 'renewalplan'),
-            );
-            $list[] = $report + [
-                'pdf_url'      => $base . '?' . http_build_query(['export' => 'pdf', 'savedreport' => $report['id']]),
-                'csv_url'      => $base . '?' . http_build_query(['export' => 'csv', 'savedreport' => $report['id']]),
-                'paper'        => $paper,
-                'column_names' => implode(', ', array_map(static fn(string $key): string => $labels[$key], $report['columns'])),
-                'data'         => json_encode([
-                    'id'          => $report['id'],
-                    'name'        => $report['name'],
-                    'filter'      => $report['savedfilters_id'],
-                    'columns'     => $report['columns'],
-                    'paper'       => $report['format'] . '-' . $report['orientation'],
-                ]),
-            ];
-        }
-
-        return $list;
     }
 
     /**
@@ -1377,7 +1323,7 @@ final class Renewal extends CommonGLPI
      *
      * @param array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, page: int, limit: int} $filters
      */
-    public static function getCsvResponse(array $filters, ?array $saved = null): Response
+    public static function getCsvResponse(array $filters, array $saved): Response
     {
         $data   = self::getDashboardData($filters, false);
         $labels = self::getStatusLabels();
@@ -1390,8 +1336,8 @@ final class Renewal extends CommonGLPI
 
         $line = static fn(array $cells) => fputcsv($out, array_map([self::class, 'csvCell'], $cells), ';', '"', '\\');
 
-        // Columns of the saved report, or chosen by the user ("Report columns" menu)
-        $columns = array_intersect_key(self::getReportColumns(), array_flip($saved['columns'] ?? UserPreference::getReportColumns()));
+        // Columns of the saved report
+        $columns = array_intersect_key(self::getReportColumns(), array_flip($saved['columns']));
 
         $line(array_column($columns, 'label'));
         foreach ($data['rows'] as $row) {
@@ -1404,7 +1350,7 @@ final class Renewal extends CommonGLPI
 
         return new Response($content, 200, [
             'Content-Type'        => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="' . self::getFileSlug($saved['name'] ?? self::getActiveSavedFilterName($filters)) . '-' . date('Y-m-d') . '.csv"',
+            'Content-Disposition' => 'attachment; filename="' . self::getFileSlug($saved['name']) . '-' . date('Y-m-d') . '.csv"',
             'Cache-Control'       => 'no-store',
         ]);
     }
@@ -1441,11 +1387,11 @@ final class Renewal extends CommonGLPI
      *
      * @param array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, page: int, limit: int} $filters
      *
-     * @param array<int, string>|null $columns report columns (null = those chosen by the user)
+     * @param array<int, string> $columns report columns
      *
      * @return array{0: string, 1: int} HTML and number of computers
      */
-    private static function getListPdfSection(array $filters, ?array $columns = null): array
+    private static function getListPdfSection(array $filters, array $columns): array
     {
         $data   = self::getDashboardData($filters, false);
         $labels = self::getStatusLabels();
@@ -1460,7 +1406,7 @@ final class Renewal extends CommonGLPI
 
         // Columns chosen by the user ("Columns" menu of the list), widths
         // proportional to their weight
-        $columns = array_intersect_key(self::getReportColumns(), array_flip($columns ?? UserPreference::getReportColumns()));
+        $columns = array_intersect_key(self::getReportColumns(), array_flip($columns));
         $weights = array_sum(array_column($columns, 'weight'));
         foreach ($columns as $key => $column) {
             $columns[$key]['width'] = round($column['weight'] * 100 / $weights, 2);

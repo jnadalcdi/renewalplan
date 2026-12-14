@@ -37,9 +37,9 @@ use CommonDBTM;
 use Session;
 
 /**
- * Preferences of a user in the renewal plan (one row per user): the
- * columns of the list reports (PDF and CSV) and the saved filter that
- * opens by default.
+ * Preferences of a user in the renewal plan (one row per user): the saved
+ * filter that opens by default. (The report_columns field of 0.14–0.19 is
+ * no longer used: the columns belong to the saved reports.)
  */
 final class UserPreference extends CommonDBTM
 {
@@ -89,56 +89,6 @@ final class UserPreference extends CommonDBTM
             (int) $pref->fields['plugin_renewalplan_savedfilters_id'] === $savedfilters_id
             || $pref->update(['id' => $pref->getID(), 'plugin_renewalplan_savedfilters_id' => $savedfilters_id])
         );
-    }
-
-    /**
-     * Report columns chosen by the current user, in the order of
-     * Renewal::getReportColumns(); the default ones if none chosen.
-     *
-     * @return array<int, string>
-     */
-    public static function getReportColumns(): array
-    {
-        $pref = new self();
-        if ($pref->getFromDBByCrit(['users_id' => Session::getLoginUserID()])) {
-            $columns = json_decode((string) $pref->fields['report_columns'], true);
-            if (is_array($columns)) {
-                $columns = self::cleanColumns($columns);
-                if ($columns !== []) {
-                    return $columns;
-                }
-            }
-        }
-
-        return Renewal::DEFAULT_REPORT_COLUMNS;
-    }
-
-    /**
-     * Save the report columns of the current user; an empty list restores the defaults.
-     *
-     * @param array<int, mixed> $columns
-     */
-    public static function saveReportColumns(array $columns): bool
-    {
-        $value = json_encode(self::cleanColumns($columns)); // [] = default columns
-        $pref  = self::getRow();
-
-        return $pref !== null && (
-            $pref->fields['report_columns'] === $value
-            || $pref->update(['id' => $pref->getID(), 'report_columns' => $value])
-        );
-    }
-
-    /**
-     * Known columns only, without repeats, in the reference order.
-     *
-     * @param array<int, mixed> $columns
-     *
-     * @return array<int, string>
-     */
-    private static function cleanColumns(array $columns): array
-    {
-        return array_values(array_intersect(array_keys(Renewal::getReportColumns()), $columns));
     }
 
     public static function install(): void

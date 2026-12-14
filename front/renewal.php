@@ -49,8 +49,9 @@ if ($params === []) {
 
 $filters = Renewal::getFilters(Renewal::applyRememberedPageSize($params));
 
-// Printing (PDF) only through saved reports. Saved report: the filters of its saved filter (or every computer), its
-// columns and paper, its name as title
+// Printing (PDF) and export (CSV) only through saved reports: the filters
+// of its saved filter (or every computer), its columns and paper, its name
+// as title
 if (in_array($_GET['export'] ?? '', ['pdf', 'csv'], true) && isset($_GET['savedreport'])) {
     $report = SavedReport::getReport(is_scalar($_GET['savedreport']) ? (int) $_GET['savedreport'] : 0);
     if ($report === null || $report['filter_missing']) {
@@ -61,10 +62,6 @@ if (in_array($_GET['export'] ?? '', ['pdf', 'csv'], true) && isset($_GET['savedr
     return $_GET['export'] === 'csv'
         ? Renewal::getCsvResponse($report_filters, $report)
         : Renewal::getPdfResponse($report_filters, $report);
-}
-
-if (($_GET['export'] ?? '') === 'csv') {
-    return Renewal::getCsvResponse($filters);
 }
 
 Html::header(Renewal::getTypeName(), '', 'assets', Renewal::class);
