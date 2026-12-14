@@ -36,6 +36,34 @@
             <i class="ti ti-file-spreadsheet"></i>
             <span>{{ __('Export to Excel (CSV)', 'renewalplan') }}</span>
         </a>
+        {# Columns of the list reports (PDF / CSV), saved for the user #}
+        <div class="dropdown">
+            <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown"
+                    data-bs-auto-close="outside" aria-expanded="false">
+                <i class="ti ti-columns"></i>
+                <span>{{ __('Report columns', 'renewalplan') }}</span>
+            </button>
+            <form class="dropdown-menu dropdown-menu-end p-3" style="min-width: 17rem" data-renewalplan-report-columns="{{ filters_url }}"
+                  data-error="{{ __('The change could not be saved.', 'renewalplan') }}"
+                  data-empty="{{ __('Tick at least one column.', 'renewalplan') }}">
+                <div class="small text-muted mb-2">{{ __('Columns of the list in the PDF and CSV:', 'renewalplan') }}</div>
+                {% for key, column in report_columns %}
+                    <label class="form-check mb-1">
+                        <input type="checkbox" class="form-check-input" name="columns[]" value="{{ key }}"
+                               {{ key in chosen_columns ? 'checked' }}>
+                        <span class="form-check-label">{{ column.label }}</span>
+                    </label>
+                {% endfor %}
+                <div class="d-flex gap-2 mt-2">
+                    <button type="submit" class="btn btn-sm btn-primary">
+                        <i class="ti ti-device-floppy me-1"></i>{{ __('Save', 'renewalplan') }}
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-renewalplan-columns-reset>
+                        {{ __('Reset', 'renewalplan') }}
+                    </button>
+                </div>
+            </form>
+        </div>
         <div class="dropdown">
             <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
                 <i class="ti ti-file-type-pdf"></i>

@@ -928,6 +928,8 @@ final class Renewal extends CommonGLPI
             'sort_links'       => self::getSortLinks($filters['sort']),
             'sort_options'     => self::getSortLabels(),
             'sort_levels'      => self::getSortLevelsForForm($filters['sort']),
+            'report_columns'   => self::getReportColumns(),
+            'chosen_columns'   => UserPreference::getReportColumns(),
             'saved_filters'    => self::getSavedFiltersForDisplay($filters),
             'filters_url'      => self::getUpdateURL('filters.php'),
             'current_query'    => http_build_query(SavedFilter::extract($filters)),
@@ -1221,6 +1223,79 @@ final class Renewal extends CommonGLPI
         return $names;
     }
 
+    /** Columns of the list reports when the user has not chosen any (as on screen). */
+    public const DEFAULT_REPORT_COLUMNS = [
+        'review', 'status', 'name', 'area', 'type', 'location', 'user', 'serial', 'buy_date', 'age', 'expiry', 'remaining',
+    ];
+
+    /**
+     * Columns available in the list reports (PDF and CSV), in their order,
+     * with their relative width in the PDF.
+     *
+     * @return array<string, array{label: string, weight: int}>
+     */
+    public static function getReportColumns(): array
+    {
+        return [
+            'review'        => ['label' => __('To renew', 'renewalplan'), 'weight' => 5],
+            'status'        => ['label' => __('Renewal status', 'renewalplan'), 'weight' => 9],
+            'name'          => ['label' => __('Name'), 'weight' => 12],
+            'state'         => ['label' => __('Computer status', 'renewalplan'), 'weight' => 8],
+            'area'          => ['label' => Area::getTypeName(1), 'weight' => 9],
+            'renewal_years' => ['label' => __('Renewal period (years)', 'renewalplan'), 'weight' => 5],
+            'type'          => ['label' => ComputerType::getTypeName(1), 'weight' => 8],
+            'location'      => ['label' => Location::getTypeName(1), 'weight' => 12],
+            'user'          => ['label' => __('User'), 'weight' => 11],
+            'serial'        => ['label' => __('Serial number'), 'weight' => 8],
+            'otherserial'   => ['label' => __('Inventory number'), 'weight' => 8],
+            'buy_date'      => ['label' => __('Date of purchase'), 'weight' => 7],
+            'age'           => ['label' => __('Age (years)', 'renewalplan'), 'weight' => 4],
+            'expiry'        => ['label' => __('Renewal date', 'renewalplan'), 'weight' => 7],
+            'remaining'     => ['label' => __('Remaining', 'renewalplan'), 'weight' => 8],
+            'missing'       => ['label' => __('Missing data', 'renewalplan'), 'weight' => 10],
+        ];
+    }
+
+    /**
+     * Plain value of a report column (CSV).
+     *
+     * @param array<string, mixed>  $row
+     * @param array<string, string> $labels status labels
+     */
+    private static function getReportValue(array $row, string $key, array $labels): string
+    {
+        return match ($key) {
+            'review'        => $row['review'] ? __('Yes') : '',
+            'status'        => $labels[$row['status']],
+            'name'          => $row['name'] !== '' ? $row['name'] : '(' . $row['id'] . ')',
+            'renewal_years' => (string) ($row['renewal_years'] ?? ''),
+            'buy_date'      => (string) ($row['buy_date'] ?? ''),
+            'age'           => (string) ($row['age'] ?? ''),
+            'expiry'        => (string) ($row['expiry'] ?? ''),
+            default         => (string) ($row[$key] ?? ''),
+        };
+    }
+
+    /**
+     * HTML of a report column in the PDF (escaped), laid out as on screen.
+     *
+     * @param array<string, mixed>  $row
+     * @param array<string, string> $labels status labels
+     */
+    private static function getReportPdfCell(array $row, string $key, array $labels): string
+    {
+        return match ($key) {
+            'review'   => $row['review'] ? '<b>' . htmlescape(__('Yes')) . '</b>' : '',
+            'status'   => '<b>' . htmlescape($labels[$row['status']]) . '</b>'
+                . ($row['missing'] !== '' ? '<br><span style="color:#667382;font-size:smaller;">' . htmlescape($row['missing']) . '</span>' : ''),
+            'name'     => '<b>' . htmlescape(self::getReportValue($row, 'name', $labels)) . '</b>',
+            'buy_date' => $row['buy_date'] !== null ? htmlescape(Html::convDate($row['buy_date'])) : '—',
+            'age'      => $row['age'] !== null ? (string) $row['age'] : '—',
+            'expiry'   => '<b>' . ($row['expiry'] !== null ? htmlescape(Html::convDate($row['expiry'])) : '—') . '</b>',
+            default    => htmlescape(self::getReportValue($row, $key, $labels)),
+        };
+    }
+
     /**
      * The filtered list (all pages) as a CSV file readable by Excel.
      *
@@ -1239,43 +1314,12 @@ final class Renewal extends CommonGLPI
 
         $line = static fn(array $cells) => fputcsv($out, array_map([self::class, 'csvCell'], $cells), ';', '"', '\\');
 
-        $line([
-            __('Renewal status', 'renewalplan'),
-            __('Name'),
-            Area::getTypeName(1),
-            ComputerType::getTypeName(1),
-            __('Renewal period (years)', 'renewalplan'),
-            Location::getTypeName(1),
-            __('Status'),
-            __('User'),
-            __('Serial number'),
-            __('Inventory number'),
-            __('Date of purchase'),
-            __('Age (years)', 'renewalplan'),
-            __('Renewal date', 'renewalplan'),
-            __('Remaining', 'renewalplan'),
-            __('Missing data', 'renewalplan'),
-            __('To renew', 'renewalplan'),
-        ]);
+        // Columns chosen by the user ("Columns" menu of the list)
+        $columns = array_intersect_key(self::getReportColumns(), array_flip(UserPreference::getReportColumns()));
+
+        $line(array_column($columns, 'label'));
         foreach ($data['rows'] as $row) {
-            $line([
-                $labels[$row['status']],
-                $row['name'],
-                $row['area'],
-                $row['type'],
-                $row['renewal_years'] ?? '',
-                $row['location'],
-                $row['state'],
-                $row['user'],
-                $row['serial'],
-                $row['otherserial'],
-                $row['buy_date'] ?? '',
-                $row['age'] ?? '',
-                $row['expiry'] ?? '',
-                $row['remaining'],
-                $row['missing'],
-                $row['review'] ? __('Yes') : '',
-            ]);
+            $line(array_map(static fn(string $key): string => self::getReportValue($row, $key, $labels), array_keys($columns)));
         }
 
         rewind($out);
@@ -1335,21 +1379,13 @@ final class Renewal extends CommonGLPI
             self::STATUS_NODATA  => '#e9ecef',
         ];
 
-        // Same columns as the list on screen: column => width (%)
-        $columns = [
-            [__('To renew', 'renewalplan'), 5],
-            [__('Status', 'renewalplan'), 9],
-            [__('Name'), 12],
-            [Area::getTypeName(1), 9],
-            [ComputerType::getTypeName(1), 8],
-            [Location::getTypeName(1), 12],
-            [__('User'), 11],
-            [__('Serial number'), 8],
-            [__('Date of purchase'), 7],
-            [__('Age (years)', 'renewalplan'), 4],
-            [__('Renewal date', 'renewalplan'), 7],
-            [__('Remaining', 'renewalplan'), 8],
-        ];
+        // Columns chosen by the user ("Columns" menu of the list), widths
+        // proportional to their weight
+        $columns = array_intersect_key(self::getReportColumns(), array_flip(UserPreference::getReportColumns()));
+        $weights = array_sum(array_column($columns, 'weight'));
+        foreach ($columns as $key => $column) {
+            $columns[$key]['width'] = round($column['weight'] * 100 / $weights, 2);
+        }
 
         $counters = [];
         foreach ($labels as $status => $label) {
@@ -1361,33 +1397,16 @@ final class Renewal extends CommonGLPI
         ]);
 
         $html .= '<table border="1" cellpadding="2"><thead><tr style="background-color:#dee2e6;font-weight:bold;">';
-        foreach ($columns as [$label, $width]) {
-            $html .= '<th width="' . $width . '%">' . htmlescape($label) . '</th>';
+        foreach ($columns as $column) {
+            $html .= '<th width="' . $column['width'] . '%">' . htmlescape($column['label']) . '</th>';
         }
         $html .= '</tr></thead><tbody>';
 
         foreach ($data['rows'] as $row) {
-            // HTML of each cell (escaped), laid out as on screen
-            $small = static fn(string $text): string => $text === ''
-                ? ''
-                : '<br><span style="color:#667382;font-size:smaller;">' . htmlescape($text) . '</span>';
-            $cells = [
-                $row['review'] ? '<b>' . htmlescape(__('Yes')) . '</b>' : '',
-                '<b>' . htmlescape($labels[$row['status']]) . '</b>' . $small($row['missing']),
-                '<b>' . htmlescape($row['name'] !== '' ? $row['name'] : '(' . $row['id'] . ')') . '</b>' . $small($row['state']),
-                htmlescape($row['area']),
-                htmlescape($row['type']),
-                htmlescape($row['location']),
-                htmlescape($row['user']),
-                htmlescape($row['serial']),
-                $row['buy_date'] !== null ? htmlescape(Html::convDate($row['buy_date'])) : '—',
-                $row['age'] !== null ? (string) $row['age'] : '—',
-                '<b>' . ($row['expiry'] !== null ? htmlescape(Html::convDate($row['expiry'])) : '—') . '</b>',
-                htmlescape($row['remaining']),
-            ];
             $html .= '<tr style="background-color:' . $backgrounds[$row['status']] . ';">';
-            foreach ($cells as $i => $cell) {
-                $html .= '<td width="' . $columns[$i][1] . '%"' . ($i === 0 ? ' align="center"' : '') . '>' . $cell . '</td>';
+            foreach ($columns as $key => $column) {
+                $html .= '<td width="' . $column['width'] . '%"' . ($key === 'review' ? ' align="center"' : '')
+                    . '>' . self::getReportPdfCell($row, $key, $labels) . '</td>';
             }
             $html .= '</tr>';
         }

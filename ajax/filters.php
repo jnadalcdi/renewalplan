@@ -33,10 +33,12 @@
 
 use GlpiPlugin\Renewalplan\Renewal;
 use GlpiPlugin\Renewalplan\SavedFilter;
+use GlpiPlugin\Renewalplan\UserPreference;
 use Symfony\Component\HttpFoundation\JsonResponse;
 
 // Saved filters of the renewal plan (buttons above the filters): save the
-// current filters under a name, delete one, open one by default.
+// current filters under a name, update, rename, delete, open one by default;
+// and the columns of the list reports chosen by the user.
 // POST only; GLPI checks the CSRF token sent in the X-Glpi-Csrf-Token header.
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     return new JsonResponse(['error' => 'Method not allowed'], 405, ['Allow' => 'POST']);
@@ -75,6 +77,12 @@ switch ($action) {
         $error = SavedFilter::renameForCurrentUser($id, is_string($_POST['name'] ?? null) ? $_POST['name'] : '');
 
         return $error === null ? new JsonResponse(['ok' => true]) : new JsonResponse(['error' => $error], 422);
+
+    case 'columns':
+        // Columns of the list reports (PDF / CSV); none = default columns
+        return UserPreference::saveReportColumns(array_values(array_filter((array) ($_POST['columns'] ?? []), 'is_string')))
+            ? new JsonResponse(['ok' => true])
+            : new JsonResponse(['error' => $failed], 422);
 
     case 'delete':
         return SavedFilter::deleteForCurrentUser($id)
