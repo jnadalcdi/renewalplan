@@ -39,7 +39,6 @@ use ComputerType;
 use DateTimeImmutable;
 use DbUtils;
 use Dropdown;
-use GLPIPDF;
 use Glpi\Application\View\TemplateRenderer;
 use Html;
 use Infocom;
@@ -1669,7 +1668,7 @@ final class Renewal extends CommonGLPI
         $orientation = in_array($orientation, self::PDF_ORIENTATIONS, true) ? $orientation : 'L';
         $format      = in_array($format, self::PDF_FORMATS, true) ? $format : 'A4';
 
-        $pdf = new GLPIPDF(
+        $pdf = new RenewalPdf(
             [
                 'orientation' => $orientation,
                 'format'      => $format,
@@ -1689,20 +1688,26 @@ final class Renewal extends CommonGLPI
         // page is written again at the top of the next one (unless it is
         // already at the top: longer than a page, it has to be split).
         // A space between blocks.
-        foreach ($blocks as $block) {
-            $top = $pdf->getMargins()['top'];
+        $last = count($blocks) - 1;
+        foreach (array_values($blocks) as $index => $block) {
+            $margins = $pdf->getMargins();
             $pdf->startTransaction();
-            $page    = $pdf->getPage();
-            $at_top  = $pdf->GetY() <= $top + 1;
+            $page   = $pdf->getPage();
+            $at_top = $pdf->GetY() <= $margins['top'] + 1;
             $pdf->writeHTML($block, true, false, true);
             if ($pdf->getPage() > $page && !$at_top) {
                 $pdf = $pdf->rollbackTransaction(true);
+                $pdf->forgetTableHeader();
                 $pdf->AddPage();
                 $pdf->writeHTML($block, true, false, true);
             } else {
                 $pdf->commitTransaction();
             }
-            $pdf->Ln(6);
+            $pdf->forgetTableHeader();
+            // Space before the next block, only if it does not open a page by itself
+            if ($index < $last && $pdf->GetY() + 6 < $pdf->getPageHeight() - $margins['bottom']) {
+                $pdf->Ln(6);
+            }
         }
 
         $filename = sprintf('%s-%s-%s.pdf', $slug, date('Y-m-d'), strtolower($format . $orientation));
