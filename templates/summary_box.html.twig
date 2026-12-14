@@ -52,7 +52,7 @@
                                        aria-label="{{ line.name }}">
                             </td>
                             <td class="text-start {{ line.id ? '' : 'text-muted' }}">
-                                <a class="text-reset" href="{{ base_url }}?{{ filters|merge({(group): [line.id ?: none_id], 'page': 1})|url_encode }}" data-renewalplan-to-list>{{ line.name }}</a>
+                                <a class="text-reset" href="{{ base_url }}?{{ {(group): [line.id ?: none_id]}|url_encode }}" data-renewalplan-to-list>{{ line.name }}</a>
                             </td>
                             <td class="fw-bold">{{ line.total }}</td>
                             <td class="text-danger">{{ line.expired }}</td>

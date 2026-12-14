@@ -66,174 +66,7 @@
         </div>
     {% endif %}
 
-    {# Counters: click to filter by status #}
-    <div class="row g-3 mb-3">
-        {% for status, label in status_labels %}
-            {% set color = status_colors[status] %}
-            {% set active = filters.status == status %}
-            <div class="col-6 col-lg">
-                <a class="card card-link card-sm text-reset h-100 {{ active ? 'border-' ~ color ~ ' border-2' : '' }}"
-                   href="{{ base_url }}?{{ filters|merge({'status': active ? '' : status, 'page': 1})|url_encode }}">
-                    <div class="card-body d-flex align-items-center gap-3">
-                        <span class="avatar bg-{{ color }} text-{{ color }}-fg">
-                            <i class="{{ status_icons[status] }} fs-2"></i>
-                        </span>
-                        <div>
-                            <div class="fs-1 fw-bold lh-1">{{ counters[status] }}</div>
-                            <div class="text-muted">
-                                {{ label }}
-                                {% if status == 'soon' %}
-                                    <small>({{ _n('%d month', '%d months', warning_months, 'renewalplan')|format(warning_months) }})</small>
-                                {% endif %}
-                            </div>
-                        </div>
-                    </div>
-                </a>
-            </div>
-        {% endfor %}
-        {# Chosen to renew: click to show only them #}
-        <div class="col-6 col-lg">
-            <a class="card card-link card-sm text-reset h-100 {{ filters.review ? 'border-primary border-2' : '' }}"
-               href="{{ base_url }}?{{ filters|merge({'review': filters.review ? 0 : 1, 'page': 1})|url_encode }}">
-                <div class="card-body d-flex align-items-center gap-3">
-                    <span class="avatar bg-primary text-primary-fg">
-                        <i class="ti ti-refresh fs-2"></i>
-                    </span>
-                    <div>
-                        <div class="fs-1 fw-bold lh-1" data-renewalplan-renew-count>{{ renew_count }}</div>
-                        <div class="text-muted">{{ __('To renew', 'renewalplan') }}</div>
-                    </div>
-                </div>
-            </a>
-        </div>
-    </div>
-
-    {# Saved filters of the user: one button each, applied in one click #}
-    <div class="d-flex flex-wrap align-items-center gap-2 mb-2" data-renewalplan-saved-filters="{{ filters_url }}"
-         data-current-query="{{ current_query }}"
-         data-error="{{ __('The change could not be saved.', 'renewalplan') }}">
-        <span class="text-muted"><i class="ti ti-bookmark me-1"></i>{{ __('My filters:', 'renewalplan') }}</span>
-        {% for saved in saved_filters %}
-            <div class="btn-group btn-group-sm">
-                <a class="btn {{ saved.active ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ base_url }}?{{ saved.query }}"
-                   {% if saved.is_default %}title="{{ __('Opens by default', 'renewalplan') }}"{% endif %}>
-                    {% if saved.is_default %}<i class="ti ti-star-filled me-1"></i>{% endif %}{{ saved.name }}
-                </a>
-                <button type="button" class="btn {{ saved.active ? 'btn-primary' : 'btn-outline-primary' }} dropdown-toggle dropdown-toggle-split"
-                        data-bs-toggle="dropdown" aria-expanded="false" aria-label="{{ saved.name }}"></button>
-                <ul class="dropdown-menu">
-                    <li>
-                        <button type="button" class="dropdown-item" data-renewalplan-filter-action="default" data-id="{{ saved.id }}">
-                            {% if saved.is_default %}
-                                <i class="ti ti-star-off me-2"></i>{{ __('Do not open by default', 'renewalplan') }}
-                            {% else %}
-                                <i class="ti ti-star me-2"></i>{{ __('Open by default', 'renewalplan') }}
-                            {% endif %}
-                        </button>
-                    </li>
-                    <li>
-                        <button type="button" class="dropdown-item text-danger" data-renewalplan-filter-action="delete" data-id="{{ saved.id }}"
-                                data-confirm="{{ __('Delete the saved filter "%s"?', 'renewalplan')|format(saved.name) }}">
-                            <i class="ti ti-trash me-2"></i>{{ __('Delete') }}
-                        </button>
-                    </li>
-                </ul>
-            </div>
-        {% endfor %}
-        <button type="button" class="btn btn-sm btn-outline-secondary" data-renewalplan-filter-save
-                data-prompt="{{ __('Name of the filter (e.g. Data center towers and laptops):', 'renewalplan') }}">
-            <i class="ti ti-device-floppy me-1"></i>{{ __('Save current filters', 'renewalplan') }}
-        </button>
-    </div>
-
-    {# Filters #}
-    <form method="get" action="{{ base_url }}" class="card mb-3">
-        <div class="card-body">
-            <div class="row g-2 align-items-end">
-                <div class="col-12 col-md-4 col-xl-2">
-                    <label class="form-label" for="renewalplan_q">{{ __('Search') }}</label>
-                    <div class="input-icon">
-                        <span class="input-icon-addon"><i class="ti ti-search"></i></span>
-                        <input type="search" class="form-control" id="renewalplan_q" name="q" value="{{ filters.q }}"
-                               maxlength="100" placeholder="{{ __('Name, serial, inventory number, user…', 'renewalplan') }}">
-                    </div>
-                </div>
-                <div class="col-6 col-md-4 col-xl-2">
-                    <label class="form-label" for="renewalplan_area">{{ area_label }}</label>
-                    <select class="form-select" id="renewalplan_area" name="area[]" multiple
-                            data-renewalplan-multi data-placeholder="{{ __('All', 'renewalplan') }}">
-                        {% for area in areas %}
-                            <option value="{{ area.id }}" {{ area.id in filters.area ? 'selected' : '' }}>
-                                {{ area.name }} ({{ _n('%d year', '%d years', area.years, 'renewalplan')|format(area.years) }})
-                            </option>
-                        {% endfor %}
-                        <option value="{{ area_none }}" {{ area_none in filters.area ? 'selected' : '' }}>
-                            {{ __('Without area', 'renewalplan') }}
-                        </option>
-                    </select>
-                </div>
-                <div class="col-6 col-md-4 col-xl-2">
-                    <label class="form-label" for="renewalplan_type">{{ type_label }}</label>
-                    <select class="form-select" id="renewalplan_type" name="type[]" multiple
-                            data-renewalplan-multi data-placeholder="{{ __('All', 'renewalplan') }}">
-                        {% for type in types %}
-                            <option value="{{ type.id }}" {{ type.id in filters.type ? 'selected' : '' }}>{{ type.name }}</option>
-                        {% endfor %}
-                        <option value="{{ type_none }}" {{ type_none in filters.type ? 'selected' : '' }}>
-                            {{ __('Without type', 'renewalplan') }}
-                        </option>
-                    </select>
-                </div>
-                <div class="col-6 col-md-4 col-xl-2">
-                    <label class="form-label">{{ 'Location'|itemtype_name(1) }}</label>
-                    {{ location_select|raw }}
-                </div>
-                <div class="col-6 col-md-4 col-xl-2">
-                    <label class="form-label" for="renewalplan_status">{{ __('Status', 'renewalplan') }}</label>
-                    <select class="form-select" id="renewalplan_status" name="status">
-                        <option value="">{{ __('All', 'renewalplan') }}</option>
-                        {% for status, label in status_labels %}
-                            <option value="{{ status }}" {{ filters.status == status ? 'selected' : '' }}>{{ label }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div class="col-6 col-md-4 col-xl-1">
-                    <label class="form-label" for="renewalplan_year">{{ __('Renewal year', 'renewalplan') }}</label>
-                    <select class="form-select" id="renewalplan_year" name="year">
-                        <option value="0">{{ __('All', 'renewalplan') }}</option>
-                        {% for year in years %}
-                            <option value="{{ year }}" {{ filters.year == year ? 'selected' : '' }}>{{ year }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div class="col-6 col-md-4 col-xl-auto">
-                    <label class="form-check mb-2">
-                        <input type="checkbox" class="form-check-input" name="review" value="1" {{ filters.review ? 'checked' }}>
-                        <span class="form-check-label text-nowrap">
-                            <i class="ti ti-refresh"></i> {{ __('Only to renew', 'renewalplan') }}
-                        </span>
-                    </label>
-                </div>
-                <div class="col-12 col-md-4 col-xl-2 d-flex gap-2">
-                    <input type="hidden" name="sort" value="{{ filters.sort }}">
-                    <input type="hidden" name="order" value="{{ filters.order }}">
-                    <input type="hidden" name="limit" value="{{ filters.limit }}">
-                    {% if filters.edit %}
-                        <input type="hidden" name="edit" value="1">
-                    {% endif %}
-                    <button type="submit" class="btn btn-primary flex-fill">
-                        <i class="ti ti-filter"></i>
-                        <span>{{ __('Filter', 'renewalplan') }}</span>
-                    </button>
-                    <a href="{{ base_url }}?clear=1" class="btn btn-outline-secondary" title="{{ __('Clear filters', 'renewalplan') }}">
-                        <i class="ti ti-filter-off"></i>
-                    </a>
-                </div>
-            </div>
-        </div>
-    </form>
-
-    {# Tabs: list of computers / summaries (same filters) #}
+    {# Tabs: list of computers (with its counters and filters) / summaries of the whole park #}
     <ul class="nav nav-tabs mb-3" role="tablist" data-renewalplan-tabs>
         <li class="nav-item" role="presentation">
             <button type="button" class="nav-link active" data-bs-toggle="tab" data-bs-target="#renewalplan-tab-list"
@@ -251,6 +84,173 @@
 
     <div class="tab-content">
         <div class="tab-pane fade show active" id="renewalplan-tab-list" role="tabpanel">
+            {# Counters: click to filter by status #}
+            <div class="row g-3 mb-3">
+                {% for status, label in status_labels %}
+                    {% set color = status_colors[status] %}
+                    {% set active = filters.status == status %}
+                    <div class="col-6 col-lg">
+                        <a class="card card-link card-sm text-reset h-100 {{ active ? 'border-' ~ color ~ ' border-2' : '' }}"
+                           href="{{ base_url }}?{{ filters|merge({'status': active ? '' : status, 'page': 1})|url_encode }}">
+                            <div class="card-body d-flex align-items-center gap-3">
+                                <span class="avatar bg-{{ color }} text-{{ color }}-fg">
+                                    <i class="{{ status_icons[status] }} fs-2"></i>
+                                </span>
+                                <div>
+                                    <div class="fs-1 fw-bold lh-1">{{ counters[status] }}</div>
+                                    <div class="text-muted">
+                                        {{ label }}
+                                        {% if status == 'soon' %}
+                                            <small>({{ _n('%d month', '%d months', warning_months, 'renewalplan')|format(warning_months) }})</small>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                        </a>
+                    </div>
+                {% endfor %}
+                {# Chosen to renew: click to show only them #}
+                <div class="col-6 col-lg">
+                    <a class="card card-link card-sm text-reset h-100 {{ filters.review ? 'border-primary border-2' : '' }}"
+                       href="{{ base_url }}?{{ filters|merge({'review': filters.review ? 0 : 1, 'page': 1})|url_encode }}">
+                        <div class="card-body d-flex align-items-center gap-3">
+                            <span class="avatar bg-primary text-primary-fg">
+                                <i class="ti ti-refresh fs-2"></i>
+                            </span>
+                            <div>
+                                <div class="fs-1 fw-bold lh-1" data-renewalplan-renew-count>{{ renew_count }}</div>
+                                <div class="text-muted">{{ __('To renew', 'renewalplan') }}</div>
+                            </div>
+                        </div>
+                    </a>
+                </div>
+            </div>
+
+            {# Saved filters of the user: one button each, applied in one click #}
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2" data-renewalplan-saved-filters="{{ filters_url }}"
+                 data-current-query="{{ current_query }}"
+                 data-error="{{ __('The change could not be saved.', 'renewalplan') }}">
+                <span class="text-muted"><i class="ti ti-bookmark me-1"></i>{{ __('My filters:', 'renewalplan') }}</span>
+                {% for saved in saved_filters %}
+                    <div class="btn-group btn-group-sm">
+                        <a class="btn {{ saved.active ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ base_url }}?{{ saved.query }}"
+                           {% if saved.is_default %}title="{{ __('Opens by default', 'renewalplan') }}"{% endif %}>
+                            {% if saved.is_default %}<i class="ti ti-star-filled me-1"></i>{% endif %}{{ saved.name }}
+                        </a>
+                        <button type="button" class="btn {{ saved.active ? 'btn-primary' : 'btn-outline-primary' }} dropdown-toggle dropdown-toggle-split"
+                                data-bs-toggle="dropdown" aria-expanded="false" aria-label="{{ saved.name }}"></button>
+                        <ul class="dropdown-menu">
+                            <li>
+                                <button type="button" class="dropdown-item" data-renewalplan-filter-action="default" data-id="{{ saved.id }}">
+                                    {% if saved.is_default %}
+                                        <i class="ti ti-star-off me-2"></i>{{ __('Do not open by default', 'renewalplan') }}
+                                    {% else %}
+                                        <i class="ti ti-star me-2"></i>{{ __('Open by default', 'renewalplan') }}
+                                    {% endif %}
+                                </button>
+                            </li>
+                            <li>
+                                <button type="button" class="dropdown-item text-danger" data-renewalplan-filter-action="delete" data-id="{{ saved.id }}"
+                                        data-confirm="{{ __('Delete the saved filter "%s"?', 'renewalplan')|format(saved.name) }}">
+                                    <i class="ti ti-trash me-2"></i>{{ __('Delete') }}
+                                </button>
+                            </li>
+                        </ul>
+                    </div>
+                {% endfor %}
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-renewalplan-filter-save
+                        data-prompt="{{ __('Name of the filter (e.g. Data center towers and laptops):', 'renewalplan') }}">
+                    <i class="ti ti-device-floppy me-1"></i>{{ __('Save current filters', 'renewalplan') }}
+                </button>
+            </div>
+
+            {# Filters #}
+            <form method="get" action="{{ base_url }}" class="card mb-3">
+                <div class="card-body">
+                    <div class="row g-2 align-items-end">
+                        <div class="col-12 col-md-4 col-xl-2">
+                            <label class="form-label" for="renewalplan_q">{{ __('Search') }}</label>
+                            <div class="input-icon">
+                                <span class="input-icon-addon"><i class="ti ti-search"></i></span>
+                                <input type="search" class="form-control" id="renewalplan_q" name="q" value="{{ filters.q }}"
+                                       maxlength="100" placeholder="{{ __('Name, serial, inventory number, user…', 'renewalplan') }}">
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-4 col-xl-2">
+                            <label class="form-label" for="renewalplan_area">{{ area_label }}</label>
+                            <select class="form-select" id="renewalplan_area" name="area[]" multiple
+                                    data-renewalplan-multi data-placeholder="{{ __('All', 'renewalplan') }}">
+                                {% for area in areas %}
+                                    <option value="{{ area.id }}" {{ area.id in filters.area ? 'selected' : '' }}>
+                                        {{ area.name }} ({{ _n('%d year', '%d years', area.years, 'renewalplan')|format(area.years) }})
+                                    </option>
+                                {% endfor %}
+                                <option value="{{ area_none }}" {{ area_none in filters.area ? 'selected' : '' }}>
+                                    {{ __('Without area', 'renewalplan') }}
+                                </option>
+                            </select>
+                        </div>
+                        <div class="col-6 col-md-4 col-xl-2">
+                            <label class="form-label" for="renewalplan_type">{{ type_label }}</label>
+                            <select class="form-select" id="renewalplan_type" name="type[]" multiple
+                                    data-renewalplan-multi data-placeholder="{{ __('All', 'renewalplan') }}">
+                                {% for type in types %}
+                                    <option value="{{ type.id }}" {{ type.id in filters.type ? 'selected' : '' }}>{{ type.name }}</option>
+                                {% endfor %}
+                                <option value="{{ type_none }}" {{ type_none in filters.type ? 'selected' : '' }}>
+                                    {{ __('Without type', 'renewalplan') }}
+                                </option>
+                            </select>
+                        </div>
+                        <div class="col-6 col-md-4 col-xl-2">
+                            <label class="form-label">{{ 'Location'|itemtype_name(1) }}</label>
+                            {{ location_select|raw }}
+                        </div>
+                        <div class="col-6 col-md-4 col-xl-2">
+                            <label class="form-label" for="renewalplan_status">{{ __('Status', 'renewalplan') }}</label>
+                            <select class="form-select" id="renewalplan_status" name="status">
+                                <option value="">{{ __('All', 'renewalplan') }}</option>
+                                {% for status, label in status_labels %}
+                                    <option value="{{ status }}" {{ filters.status == status ? 'selected' : '' }}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-6 col-md-4 col-xl-1">
+                            <label class="form-label" for="renewalplan_year">{{ __('Renewal year', 'renewalplan') }}</label>
+                            <select class="form-select" id="renewalplan_year" name="year">
+                                <option value="0">{{ __('All', 'renewalplan') }}</option>
+                                {% for year in years %}
+                                    <option value="{{ year }}" {{ filters.year == year ? 'selected' : '' }}>{{ year }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-6 col-md-4 col-xl-auto">
+                            <label class="form-check mb-2">
+                                <input type="checkbox" class="form-check-input" name="review" value="1" {{ filters.review ? 'checked' }}>
+                                <span class="form-check-label text-nowrap">
+                                    <i class="ti ti-refresh"></i> {{ __('Only to renew', 'renewalplan') }}
+                                </span>
+                            </label>
+                        </div>
+                        <div class="col-12 col-md-4 col-xl-2 d-flex gap-2">
+                            <input type="hidden" name="sort" value="{{ filters.sort }}">
+                            <input type="hidden" name="order" value="{{ filters.order }}">
+                            <input type="hidden" name="limit" value="{{ filters.limit }}">
+                            {% if filters.edit %}
+                                <input type="hidden" name="edit" value="1">
+                            {% endif %}
+                            <button type="submit" class="btn btn-primary flex-fill">
+                                <i class="ti ti-filter"></i>
+                                <span>{{ __('Filter', 'renewalplan') }}</span>
+                            </button>
+                            <a href="{{ base_url }}?clear=1" class="btn btn-outline-secondary" title="{{ __('Clear filters', 'renewalplan') }}">
+                                <i class="ti ti-filter-off"></i>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </form>
+
             {# Results #}
             <div class="card">
                 <div class="card-header d-flex flex-wrap gap-2 align-items-center">
@@ -378,6 +378,10 @@
         </div>
 
         <div class="tab-pane fade" id="renewalplan-tab-summaries" role="tabpanel">
+            <p class="text-muted small mb-2">
+                <i class="ti ti-info-circle me-1"></i>
+                {{ __('Whole park: the filters of the list do not apply here.', 'renewalplan') }}
+            </p>
             {# Summary: computers per area of use (rows) and computer type (columns) #}
             {% if matrix.total > 0 %}
                 <div class="card mb-3">
@@ -412,16 +416,15 @@
                                         {% for type in matrix.types %}
                                             {% set type_filter = type.id ?: type_none %}
                                             {% set cell = matrix.cells[area.id][type.id] ?? null %}
-                                            {% set selected = filters.area == [area_filter] and filters.type == [type_filter] %}
-                                            <td class="{{ selected ? 'bg-primary-lt' : '' }}">
+                                            <td>
                                                 {% if cell %}
-                                                    <a data-renewalplan-to-list class="fw-bold fs-3 text-reset" href="{{ base_url }}?{{ filters|merge({'area': [area_filter], 'type': [type_filter], 'status': '', 'page': 1})|url_encode }}">{{ cell.total }}</a>
+                                                    <a data-renewalplan-to-list class="fw-bold fs-3 text-reset" href="{{ base_url }}?{{ {'area': [area_filter], 'type': [type_filter]}|url_encode }}">{{ cell.total }}</a>
                                                     <div class="small">
                                                         {% if cell.expired %}
-                                                            <a data-renewalplan-to-list class="badge bg-danger text-danger-fg" href="{{ base_url }}?{{ filters|merge({'area': [area_filter], 'type': [type_filter], 'status': 'expired', 'page': 1})|url_encode }}">{{ cell.expired }}</a>
+                                                            <a data-renewalplan-to-list class="badge bg-danger text-danger-fg" href="{{ base_url }}?{{ {'area': [area_filter], 'type': [type_filter], 'status': 'expired'}|url_encode }}">{{ cell.expired }}</a>
                                                         {% endif %}
                                                         {% if cell.soon %}
-                                                            <a data-renewalplan-to-list class="badge bg-warning text-warning-fg" href="{{ base_url }}?{{ filters|merge({'area': [area_filter], 'type': [type_filter], 'status': 'soon', 'page': 1})|url_encode }}">{{ cell.soon }}</a>
+                                                            <a data-renewalplan-to-list class="badge bg-warning text-warning-fg" href="{{ base_url }}?{{ {'area': [area_filter], 'type': [type_filter], 'status': 'soon'}|url_encode }}">{{ cell.soon }}</a>
                                                         {% endif %}
                                                     </div>
                                                 {% else %}
@@ -429,8 +432,8 @@
                                                 {% endif %}
                                             </td>
                                         {% endfor %}
-                                        <td class="fw-bold {{ filters.area == [area_filter] and filters.type is empty ? 'bg-primary-lt' : '' }}">
-                                            <a data-renewalplan-to-list class="text-reset" href="{{ base_url }}?{{ filters|merge({'area': [area_filter], 'type': [], 'status': '', 'page': 1})|url_encode }}">{{ matrix.area_totals[area.id] }}</a>
+                                        <td class="fw-bold">
+                                            <a data-renewalplan-to-list class="text-reset" href="{{ base_url }}?{{ {'area': [area_filter]}|url_encode }}">{{ matrix.area_totals[area.id] }}</a>
                                         </td>
                                     </tr>
                                 {% endfor %}
@@ -440,12 +443,12 @@
                                     <th class="text-start">{{ __('Total', 'renewalplan') }}</th>
                                     {% for type in matrix.types %}
                                         {% set type_filter = type.id ?: type_none %}
-                                        <td class="{{ filters.area is empty and filters.type == [type_filter] ? 'bg-primary-lt' : '' }}">
-                                            <a data-renewalplan-to-list class="text-reset" href="{{ base_url }}?{{ filters|merge({'area': [], 'type': [type_filter], 'status': '', 'page': 1})|url_encode }}">{{ matrix.type_totals[type.id] }}</a>
+                                        <td>
+                                            <a data-renewalplan-to-list class="text-reset" href="{{ base_url }}?{{ {'type': [type_filter]}|url_encode }}">{{ matrix.type_totals[type.id] }}</a>
                                         </td>
                                     {% endfor %}
                                     <td>
-                                        <a data-renewalplan-to-list class="text-reset" href="{{ base_url }}?{{ filters|merge({'area': [], 'type': [], 'status': '', 'page': 1})|url_encode }}">{{ matrix.total }}</a>
+                                        <a data-renewalplan-to-list class="text-reset" href="{{ base_url }}?{{ {'clear': 1}|url_encode }}">{{ matrix.total }}</a>
                                     </td>
                                 </tr>
                             </tfoot>

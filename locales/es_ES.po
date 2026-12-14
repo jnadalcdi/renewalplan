@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: renewalplan 0.10.0\n"
+"Project-Id-Version: renewalplan 0.10.1\n"
 "Language: es_ES\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -416,3 +416,6 @@ msgstr "Nombre del filtro (p. ej. CPD torres y portátiles):"
 
 msgid "Save current filters"
 msgstr "Guardar filtros actuales"
+
+msgid "Whole park: the filters of the list do not apply here."
+msgstr "Todo el parque: aquí no se aplican los filtros de la lista."

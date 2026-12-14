@@ -297,31 +297,32 @@ final class Renewal extends CommonGLPI
     }
 
     /**
+     * Data of the "Summaries" tab: the whole park (entities of the user,
+     * without the excluded states), whatever the filters of the list.
+     *
+     * @return array{matrix: array<string, mixed>, type_summary: array<int, array<string, mixed>>, area_summary: array<int, array<string, mixed>>}
+     */
+    public static function getSummaryData(): array
+    {
+        $rows = self::fetchRows([], true);
+
+        return [
+            'matrix'       => self::buildMatrix($rows),
+            'type_summary' => self::buildGroupSummary($rows, 'type_id', 'type'),
+            'area_summary' => self::buildGroupSummary($rows, 'area_id', 'area'),
+        ];
+    }
+
+    /**
      * Rows of the dashboard, with counters and pagination.
      *
      * @param array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, order: string, page: int, limit: int} $filters
      *
-     * @return array{rows: array<int, array<string, mixed>>, renew_count: int, type_summary: array<int, array<string, mixed>>, area_summary: array<int, array<string, mixed>>, total: int, page: int, pages: int, counters: array<string, int>, years: array<int, int>, matrix: array<string, mixed>}
+     * @return array{rows: array<int, array<string, mixed>>, renew_count: int, total: int, page: int, pages: int, counters: array<string, int>, years: array<int, int>}
      */
     public static function getDashboardData(array $filters, bool $paginate = true): array
     {
         $rows = self::fetchRows(self::buildCriteria($filters), true);
-
-        // Area x type summary: all filters except area, type, status and year,
-        // so it always shows the whole picture (e.g. towers vs laptops per area).
-        $matrix = self::buildMatrix($rows);
-
-        // Park per computer type / per area: same scope as the matrix plus the
-        // filter on the other axis, so a box can sum several lines
-        // (e.g. towers + laptops of the selected areas).
-        $type_summary = self::buildGroupSummary(array_values(array_filter(
-            $rows,
-            static fn(array $row): bool => self::matchesId($row['area_id'], $filters['area']),
-        )), 'type_id', 'type');
-        $area_summary = self::buildGroupSummary(array_values(array_filter(
-            $rows,
-            static fn(array $row): bool => self::matchesId($row['type_id'], $filters['type']),
-        )), 'area_id', 'area');
 
         $rows = array_values(array_filter(
             $rows,
@@ -375,9 +376,6 @@ final class Renewal extends CommonGLPI
             'pages'    => $pages,
             'counters' => $counters,
             'years'    => array_values($years),
-            'matrix'   => $matrix,
-            'type_summary' => $type_summary,
-            'area_summary' => $area_summary,
         ];
     }
 
@@ -742,7 +740,8 @@ final class Renewal extends CommonGLPI
      */
     public static function showDashboard(array $filters): void
     {
-        $data = self::getDashboardData($filters);
+        $data    = self::getDashboardData($filters);
+        $summary = self::getSummaryData();
 
         $rows = array_map(
             static fn(array $row): array => self::prepareRowForDisplay($row, $filters['edit']),
@@ -756,9 +755,9 @@ final class Renewal extends CommonGLPI
             'counters'         => $data['counters'],
             'renew_count'      => $data['renew_count'],
             'years'            => $data['years'],
-            'matrix'           => $data['matrix'],
-            'type_summary'     => self::addPercentages($data['type_summary']),
-            'area_summary'     => self::addPercentages($data['area_summary']),
+            'matrix'           => $summary['matrix'],
+            'type_summary'     => self::addPercentages($summary['type_summary']),
+            'area_summary'     => self::addPercentages($summary['area_summary']),
             'decimal_sep'      => substr(Html::formatNumber(0.5, false, 1), 1, 1),
             'area_none'        => self::AREA_NONE,
             'type_none'        => self::TYPE_NONE,
@@ -1294,13 +1293,14 @@ final class Renewal extends CommonGLPI
     /**
      * One box of the "Summaries" tab as a PDF: the area x type matrix, or the
      * park by type / by area (with a "selection" line for the ticked lines).
+     * Whole park, like the tab: the list filters do not apply.
      *
-     * @param array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, order: string, page: int, limit: int} $filters
      * @param array<int, int> $picks ticked lines of the box (-1 = without area / type)
      */
-    public static function getSummaryPdfResponse(array $filters, string $report, string $orientation, string $format, array $picks): Response
+    public static function getSummaryPdfResponse(string $report, string $orientation, string $format, array $picks): Response
     {
-        $data = self::getDashboardData($filters, false);
+        $data    = self::getSummaryData();
+        $filters = self::getFilters([]); // summaries ignore the list filters
         $th   = static fn(string $text, string $extra = ''): string => '<th' . $extra . '>' . htmlescape($text) . '</th>';
         $td   = static fn(string $text, string $extra = ''): string => '<td' . $extra . '>' . htmlescape($text) . '</td>';
         $head = ' style="background-color:#dee2e6;font-weight:bold;"';

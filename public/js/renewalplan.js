@@ -237,12 +237,9 @@ $(() => {
                 return;
             }
             event.preventDefault();
-            const params = new URLSearchParams(window.location.search);
-            [...params.keys()]
-                .filter((key) => key === group || key.startsWith(`${group}[`))
-                .forEach((key) => params.delete(key));
+            // Only the ticked lines: the summaries do not use the list filters
+            const params = new URLSearchParams();
             pickedIds().forEach((id) => params.append(`${group}[]`, id));
-            params.set('page', '1');
             rememberTab('list');
             window.location.href = `${link.dataset.baseUrl}?${params.toString()}`;
         });
@@ -250,7 +247,7 @@ $(() => {
 });
 
 // List / Summaries tabs: reopen the last one, except after a link that
-// filters the list (summary numbers, "Show in the list")
+// opens the list (summary numbers, "Show in the list")
 const rememberTab = (tab) => {
     try {
         sessionStorage.setItem('renewalplan.tab', tab);

@@ -60,7 +60,6 @@ if (($_GET['export'] ?? '') === 'pdf' && in_array($_GET['report'] ?? '', Renewal
     ));
 
     return Renewal::getSummaryPdfResponse(
-        $filters,
         $_GET['report'],
         is_string($_GET['orientation'] ?? null) ? $_GET['orientation'] : 'P',
         is_string($_GET['format'] ?? null) ? $_GET['format'] : 'A4',

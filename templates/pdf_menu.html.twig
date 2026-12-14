@@ -20,7 +20,7 @@
         {% for option in pdf_options %}
             <li>
                 <a class="dropdown-item" target="_blank" rel="noopener" data-renewalplan-summary-pdf
-                   href="{{ base_url }}?{{ filters|merge({'export': 'pdf', 'report': report, 'format': option.format, 'orientation': option.orientation})|url_encode }}">
+                   href="{{ base_url }}?{{ {'export': 'pdf', 'report': report, 'format': option.format, 'orientation': option.orientation}|url_encode }}">
                     <i class="{{ option.icon }} me-2"></i>{{ option.label }}
                 </a>
             </li>
