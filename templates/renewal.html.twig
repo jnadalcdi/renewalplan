@@ -315,19 +315,6 @@
                                 </span>
                             </label>
                         </div>
-                        <div class="col-12 col-md-4 col-xl-2 d-flex gap-2">
-                            <input type="hidden" name="limit" value="{{ filters.limit }}">
-                            {% if filters.edit %}
-                                <input type="hidden" name="edit" value="1">
-                            {% endif %}
-                            <button type="submit" class="btn btn-primary flex-fill">
-                                <i class="ti ti-filter"></i>
-                                <span>{{ __('Filter', 'renewalplan') }}</span>
-                            </button>
-                            <a href="{{ base_url }}?clear=1" class="btn btn-outline-secondary" title="{{ __('Clear filters', 'renewalplan') }}">
-                                <i class="ti ti-filter-off"></i>
-                            </a>
-                        </div>
                     </div>
                     {# Sort: up to three levels (also set by clicking the list headers) #}
                     <div class="row g-2 align-items-end mt-1">
@@ -353,6 +340,22 @@
                                 </div>
                             </div>
                         {% endfor %}
+                    </div>
+                    {# Filter buttons, after the sort #}
+                    <div class="row g-2 mt-1">
+                        <div class="col-12 col-md-4 col-xl-2 d-flex gap-2">
+                            <input type="hidden" name="limit" value="{{ filters.limit }}">
+                            {% if filters.edit %}
+                                <input type="hidden" name="edit" value="1">
+                            {% endif %}
+                            <button type="submit" class="btn btn-primary flex-fill">
+                                <i class="ti ti-filter"></i>
+                                <span>{{ __('Filter', 'renewalplan') }}</span>
+                            </button>
+                            <a href="{{ base_url }}?clear=1" class="btn btn-outline-secondary" title="{{ __('Clear filters', 'renewalplan') }}">
+                                <i class="ti ti-filter-off"></i>
+                            </a>
+                        </div>
                     </div>
                 </div>
             </form>
