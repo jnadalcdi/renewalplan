@@ -37,7 +37,7 @@ use GlpiPlugin\Renewalplan\Config;
 use GlpiPlugin\Renewalplan\Renewal;
 
 /** @phpstan-ignore theCodingMachineSafe.function (safe to assume this isn't already defined) */
-define('PLUGIN_RENEWALPLAN_VERSION', '0.16.1');
+define('PLUGIN_RENEWALPLAN_VERSION', '0.17.0');
 
 // Minimal GLPI version, inclusive
 /** @phpstan-ignore theCodingMachineSafe.function (safe to assume this isn't already defined) */
@@ -71,6 +71,7 @@ function plugin_init_renewalplan(): void
     // Static file in public/js instead of an inline script: CSP compliant
     // without the csp_nonce() Twig function, missing in early GLPI 11.0.x.
     $PLUGIN_HOOKS[Hooks::ADD_JAVASCRIPT]['renewalplan'] = ['js/renewalplan.js'];
+    $PLUGIN_HOOKS[Hooks::ADD_CSS]['renewalplan']        = ['css/renewalplan.css'];
 
     // Clean plugin data when a computer or a computer type is purged
     $PLUGIN_HOOKS[Hooks::ITEM_PURGE]['renewalplan'] = [

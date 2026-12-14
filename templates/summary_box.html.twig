@@ -56,8 +56,8 @@
                             <td class="text-danger">{{ line.expired_pct }}</td>
                             <td class="text-warning">{{ line.soon }}</td>
                             <td class="text-warning">{{ line.soon_pct }}</td>
-                            <td class="text-primary">{{ line.renew }}</td>
-                            <td class="text-primary">{{ line.renew_pct }}</td>
+                            <td class="text-primary{{ line.renew ? ' renewalplan-renew-cell' }}">{{ line.renew }}</td>
+                            <td class="text-primary{{ line.renew ? ' renewalplan-renew-cell' }}">{{ line.renew_pct }}</td>
                         </tr>
                     {% endfor %}
                 </tbody>
@@ -74,8 +74,8 @@
                         <td class="text-danger" data-pct="expired"></td>
                         <td class="text-warning" data-sum="soon"></td>
                         <td class="text-warning" data-pct="soon"></td>
-                        <td class="text-primary" data-sum="renew"></td>
-                        <td class="text-primary" data-pct="renew"></td>
+                        <td class="text-primary renewalplan-renew-cell" data-sum="renew"></td>
+                        <td class="text-primary renewalplan-renew-cell" data-pct="renew"></td>
                     </tr>
                     <tr class="fw-bold">
                         <td></td>
@@ -85,8 +85,8 @@
                         <td class="text-danger">{{ summary.total.expired_pct }}</td>
                         <td class="text-warning">{{ summary.total.soon }}</td>
                         <td class="text-warning">{{ summary.total.soon_pct }}</td>
-                        <td class="text-primary">{{ summary.total.renew }}</td>
-                        <td class="text-primary">{{ summary.total.renew_pct }}</td>
+                        <td class="text-primary{{ summary.total.renew ? ' renewalplan-renew-cell' }}">{{ summary.total.renew }}</td>
+                        <td class="text-primary{{ summary.total.renew ? ' renewalplan-renew-cell' }}">{{ summary.total.renew_pct }}</td>
                     </tr>
                 </tfoot>
             </table>

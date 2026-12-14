@@ -484,6 +484,7 @@
                         <div class="card-actions small text-muted d-flex flex-wrap align-items-center gap-2">
                             <span class="badge bg-danger text-danger-fg">{{ status_labels['expired'] }}</span>
                             <span class="badge bg-warning text-warning-fg">{{ status_labels['soon'] }}</span>
+                            <span class="badge renewalplan-renew-badge">{{ __('To renew', 'renewalplan') }}</span>
                             {{ __('Click a number to filter the list.', 'renewalplan') }}
                         </div>
                     </div>
@@ -515,6 +516,9 @@
                                                         {% endif %}
                                                         {% if cell.soon %}
                                                             <a data-renewalplan-to-list class="badge bg-warning text-warning-fg" href="{{ base_url }}?{{ {'area': [area_filter], 'type': [type_filter], 'status': 'soon'}|url_encode }}">{{ cell.soon }}</a>
+                                                        {% endif %}
+                                                        {% if cell.renew %}
+                                                            <a data-renewalplan-to-list class="badge renewalplan-renew-badge" href="{{ base_url }}?{{ {'area': [area_filter], 'type': [type_filter], 'review': 1}|url_encode }}">{{ cell.renew }}</a>
                                                         {% endif %}
                                                     </div>
                                                 {% else %}

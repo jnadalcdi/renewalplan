@@ -10,7 +10,7 @@
  #}
 
 {% set color = status_colors[row.status] %}
-<tr class="table-{{ color }}" data-renewalplan-id="{{ row.id }}">
+<tr class="table-{{ color }}{{ row.review ? ' renewalplan-renew' }}" data-renewalplan-id="{{ row.id }}">
     <td class="text-center" {% if row.review_title %}title="{{ row.review_title }}"{% endif %}>
         {% if row.can_mark %}
             <input type="checkbox" class="form-check-input m-0" data-renewalplan-field="review"

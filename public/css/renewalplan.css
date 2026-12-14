@@ -1,0 +1,23 @@
+/*
+ * Renewal Plan plugin for GLPI - MIT License - see LICENSE file.
+ *
+ * Highlighter yellow for the computers chosen to renew: rows of the list
+ * and "To renew" cells of the summaries.
+ */
+:root {
+    --renewalplan-renew-bg: #fff44f;
+}
+
+/* Over the status colour of the row (table-danger, table-warning...) */
+.table tr.renewalplan-renew > td,
+.table td.renewalplan-renew-cell {
+    background-color: var(--renewalplan-renew-bg) !important;
+    box-shadow: none !important;
+    color: #1d273b;
+}
+
+.badge.renewalplan-renew-badge {
+    background-color: var(--renewalplan-renew-bg);
+    color: #1d273b;
+    border: 1px solid #d4c600;
+}

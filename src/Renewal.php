@@ -71,6 +71,9 @@ final class Renewal extends CommonGLPI
     public const PAGE_SIZES = [25, 50, 100, 200, 500];
 
     /** PDF export: paper sizes and orientations offered (GLPIPDF / TCPDF codes). */
+    /** Highlighter yellow of the computers chosen to renew (as public/css/renewalplan.css) */
+    public const RENEW_HIGHLIGHT = '#fff44f';
+
     public const PDF_FORMATS      = ['A4', 'A3'];
     public const PDF_ORIENTATIONS = ['L', 'P'];
 
@@ -492,7 +495,7 @@ final class Renewal extends CommonGLPI
      *
      * @param array<int, array<string, mixed>> $rows
      *
-     * @return array{areas: array<int, array{id: int, name: string}>, types: array<int, array{id: int, name: string}>, cells: array<int, array<int, array{total: int, expired: int, soon: int}>>, area_totals: array<int, int>, type_totals: array<int, int>, total: int}
+     * @return array{areas: array<int, array{id: int, name: string}>, types: array<int, array{id: int, name: string}>, cells: array<int, array<int, array{total: int, expired: int, soon: int, renew: int}>>, area_totals: array<int, int>, type_totals: array<int, int>, total: int}
      */
     private static function buildMatrix(array $rows): array
     {
@@ -506,8 +509,11 @@ final class Renewal extends CommonGLPI
             $t = $row['type_id'];
             $areas[$a] = $row['area'];
             $types[$t] = $row['type'];
-            $cells[$a][$t] ??= ['total' => 0, 'expired' => 0, 'soon' => 0];
+            $cells[$a][$t] ??= ['total' => 0, 'expired' => 0, 'soon' => 0, 'renew' => 0];
             $cells[$a][$t]['total']++;
+            if ($row['review']) {
+                $cells[$a][$t]['renew']++;
+            }
             if ($row['status'] === self::STATUS_EXPIRED) {
                 $cells[$a][$t]['expired']++;
             } elseif ($row['status'] === self::STATUS_SOON) {
@@ -1411,7 +1417,7 @@ final class Renewal extends CommonGLPI
         $html .= '</tr></thead><tbody>';
 
         foreach ($data['rows'] as $row) {
-            $html .= '<tr style="background-color:' . $backgrounds[$row['status']] . ';">';
+            $html .= '<tr style="background-color:' . ($row['review'] ? self::RENEW_HIGHLIGHT : $backgrounds[$row['status']]) . ';">';
             foreach ($columns as $key => $column) {
                 $html .= '<td width="' . $column['width'] . '%"' . ($key === 'review' ? ' align="center"' : '')
                     . '>' . self::getReportPdfCell($row, $key, $labels) . '</td>';
@@ -1475,14 +1481,16 @@ final class Renewal extends CommonGLPI
         $td   = static fn(string $text, string $extra = ''): string => '<td' . $extra . '>' . htmlescape($text) . '</td>';
         $head = ' style="background-color:#dee2e6;font-weight:bold;"';
 
-        $colors = ['expired' => '#d63939', 'soon' => '#f59f00', 'renew' => '#206bc4', 'muted' => '#667382'];
+        $colors = ['expired' => '#d63939', 'soon' => '#f59f00', 'renew' => '#206bc4', 'muted' => '#667382', 'dark' => '#1d273b'];
         $color  = static fn(string $text, string $key, bool $bold = false): string => '<span style="color:' . $colors[$key] . ';'
             . ($bold ? 'font-weight:bold;' : '') . '">' . htmlescape($text) . '</span>';
         $labels = self::getStatusLabels();
+        $marked = static fn(string $text): string => '<span style="background-color:' . self::RENEW_HIGHLIGHT . ';font-weight:bold;">'
+            . htmlescape($text) . '</span>';
         $legend = '<p>' . $color($labels[self::STATUS_EXPIRED], 'expired', true) . ' · '
-            . $color($labels[self::STATUS_SOON], 'soon', true) . '</p>';
+            . $color($labels[self::STATUS_SOON], 'soon', true) . ' · ' . $marked(__('To renew', 'renewalplan')) . '</p>';
 
-        $matrix_html = static function () use ($data, $th, $td, $head, $color, $legend): string {
+        $matrix_html = static function () use ($data, $th, $td, $head, $color, $marked, $legend): string {
             // As on screen: total of each cell, expired (red) and expiring soon (orange) below
             $matrix = $data['matrix'];
             $html   = $legend . '<table border="1" cellpadding="3" align="center"><thead><tr' . $head . '>'
@@ -1502,6 +1510,7 @@ final class Renewal extends CommonGLPI
                     $detail = array_filter([
                         $cell['expired'] ? $color((string) $cell['expired'], 'expired', true) : '',
                         $cell['soon'] ? $color((string) $cell['soon'], 'soon', true) : '',
+                        $cell['renew'] ? $marked((string) $cell['renew']) : '',
                     ]);
                     $html .= '<td><b>' . $cell['total'] . '</b>' . ($detail !== [] ? '<br>' . implode(' ', $detail) : '') . '</td>';
                 }
@@ -1543,13 +1552,15 @@ final class Renewal extends CommonGLPI
                 . $th(__('To renew', 'renewalplan'), ' width="10%"' . $right) . $th('%', ' width="9%"' . $right)
                 . '</tr></thead><tbody>';
             $line_html = static function (string $name, array $line, string $style = '') use ($color, $right): string {
-                $cell = static fn(string $html, string $width): string => '<td width="' . $width . '"' . $right . '>' . $html . '</td>';
+                $cell = static fn(string $html, string $width, string $bg = ''): string => '<td width="' . $width . '"' . $right
+                    . ($bg !== '' ? ' style="background-color:' . $bg . ';"' : '') . '>' . $html . '</td>';
+                $renew_bg = $line['renew'] > 0 ? self::RENEW_HIGHLIGHT : '';
 
                 return '<tr' . $style . '><td width="28%">' . htmlescape($name) . '</td>'
                     . $cell('<b>' . $line['total'] . '</b>', '9%')
                     . $cell($color((string) $line['expired'], 'expired'), '11%') . $cell($color($line['expired_pct'], 'expired'), '9%')
                     . $cell($color((string) $line['soon'], 'soon'), '15%') . $cell($color($line['soon_pct'], 'soon'), '9%')
-                    . $cell($color((string) $line['renew'], 'renew'), '10%') . $cell($color($line['renew_pct'], 'renew'), '9%')
+                    . $cell($color((string) $line['renew'], 'renew'), '10%', $renew_bg) . $cell($color($line['renew_pct'], 'renew'), '9%', $renew_bg)
                     . '</tr>';
             };
             foreach ($lines as $line) {
