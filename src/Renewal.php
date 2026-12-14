@@ -1646,12 +1646,11 @@ final class Renewal extends CommonGLPI
         if ($reports === [] || in_array('list', $reports, true)) {
             [$html, $count] = self::getListPdfSection($filters);
 
-            // Saved filter being printed: its name in the title and the file name
+            // Saved filter being printed: its name alone as title, and in the file name
             $name  = self::getActiveSavedFilterName($filters);
-            $title = __('Computer renewal plan', 'renewalplan');
+            $title = $name ?? __('Computer renewal plan', 'renewalplan');
             $slug  = 'renewal-plan';
             if ($name !== null) {
-                $title .= ' — ' . $name;
                 $ascii  = @iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $name);
                 $slug  .= '-' . (trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower($ascii !== false ? $ascii : $name)), '-') ?: 'filter');
             }
