@@ -1177,20 +1177,19 @@ final class Renewal extends CommonGLPI
             self::STATUS_NODATA  => '#e9ecef',
         ];
 
-        // Column => width (%); same columns on every size, smaller font in portrait
+        // Same columns as the list on screen: column => width (%)
         $columns = [
-            [__('Status', 'renewalplan'), 8],
-            [__('Name'), 11],
+            [__('To renew', 'renewalplan'), 5],
+            [__('Status', 'renewalplan'), 10],
+            [__('Name'), 12],
             [Area::getTypeName(1), 9],
             [ComputerType::getTypeName(1), 8],
-            [Location::getTypeName(1), 12],
-            [__('User'), 11],
+            [Location::getTypeName(1), 13],
+            [__('User'), 12],
             [__('Serial number'), 9],
-            [__('Inventory number'), 7],
             [__('Date of purchase'), 7],
             [__('Renewal date', 'renewalplan'), 7],
             [__('Remaining', 'renewalplan'), 8],
-            [__('To renew', 'renewalplan'), 3],
         ];
 
         $counters = [];
@@ -1209,23 +1208,26 @@ final class Renewal extends CommonGLPI
         $html .= '</tr></thead><tbody>';
 
         foreach ($data['rows'] as $row) {
+            // HTML of each cell (escaped), laid out as on screen
+            $small = static fn(string $text): string => $text === ''
+                ? ''
+                : '<br><span style="color:#667382;font-size:smaller;">' . htmlescape($text) . '</span>';
             $cells = [
-                $labels[$row['status']] . ($row['missing'] !== '' ? ' (' . $row['missing'] . ')' : ''),
-                $row['name'] !== '' ? $row['name'] : '(' . $row['id'] . ')',
-                $row['area'] . ($row['renewal_years'] ? ' (' . $row['renewal_years'] . ($row['years_source'] === 'exception' ? '*' : '') . ')' : ''),
-                $row['type'],
-                $row['location'],
-                $row['user'],
-                $row['serial'],
-                $row['otherserial'],
-                $row['buy_date'] !== null ? Html::convDate($row['buy_date']) : '',
-                $row['expiry'] !== null ? Html::convDate($row['expiry']) : '',
-                $row['remaining'],
-                $row['review'] ? __('Yes') : '',
+                $row['review'] ? '<b>' . htmlescape(__('Yes')) . '</b>' : '',
+                '<b>' . htmlescape($labels[$row['status']]) . '</b>' . $small($row['missing']),
+                '<b>' . htmlescape($row['name'] !== '' ? $row['name'] : '(' . $row['id'] . ')') . '</b>' . $small($row['state']),
+                htmlescape($row['area']),
+                htmlescape($row['type']),
+                htmlescape($row['location']),
+                htmlescape($row['user']),
+                htmlescape($row['serial']),
+                $row['buy_date'] !== null ? htmlescape(Html::convDate($row['buy_date'])) : '—',
+                '<b>' . ($row['expiry'] !== null ? htmlescape(Html::convDate($row['expiry'])) : '—') . '</b>',
+                htmlescape($row['remaining']),
             ];
             $html .= '<tr style="background-color:' . $backgrounds[$row['status']] . ';">';
             foreach ($cells as $i => $cell) {
-                $html .= '<td width="' . $columns[$i][1] . '%">' . htmlescape((string) $cell) . '</td>';
+                $html .= '<td width="' . $columns[$i][1] . '%"' . ($i === 0 ? ' align="center"' : '') . '>' . $cell . '</td>';
             }
             $html .= '</tr>';
         }
@@ -1305,15 +1307,22 @@ final class Renewal extends CommonGLPI
         $td   = static fn(string $text, string $extra = ''): string => '<td' . $extra . '>' . htmlescape($text) . '</td>';
         $head = ' style="background-color:#dee2e6;font-weight:bold;"';
 
+        $colors = ['expired' => '#d63939', 'soon' => '#f59f00', 'renew' => '#206bc4', 'muted' => '#667382'];
+        $color  = static fn(string $text, string $key, bool $bold = false): string => '<span style="color:' . $colors[$key] . ';'
+            . ($bold ? 'font-weight:bold;' : '') . '">' . htmlescape($text) . '</span>';
+        $labels = self::getStatusLabels();
+        $legend = '<p>' . $color($labels[self::STATUS_EXPIRED], 'expired', true) . ' · '
+            . $color($labels[self::STATUS_SOON], 'soon', true) . '</p>';
+
         if ($report === 'matrix') {
+            // As on screen: total of each cell, expired (red) and expiring soon (orange) below
             $title  = __('Summary by area and type', 'renewalplan');
             $matrix = $data['matrix'];
             $html   = self::getPdfIntro($filters, [
                 sprintf(_n('%d computer', '%d computers', $matrix['total'], 'renewalplan'), $matrix['total']),
-                __('In each cell: total (expired / expiring soon)', 'renewalplan'),
-            ]);
+            ]) . $legend;
             $html .= '<table border="1" cellpadding="3" align="center"><thead><tr' . $head . '>'
-                . $th(Area::getTypeName(1) . ' \\ ' . ComputerType::getTypeName(1));
+                . $th(Area::getTypeName(1) . ' \\ ' . ComputerType::getTypeName(1), ' align="left"');
             foreach ($matrix['types'] as $type) {
                 $html .= $th($type['name']);
             }
@@ -1321,8 +1330,16 @@ final class Renewal extends CommonGLPI
             foreach ($matrix['areas'] as $area) {
                 $html .= '<tr>' . $th($area['name'], ' align="left"');
                 foreach ($matrix['types'] as $type) {
-                    $cell  = $matrix['cells'][$area['id']][$type['id']] ?? null;
-                    $html .= $td($cell === null ? '·' : sprintf('%d (%d / %d)', $cell['total'], $cell['expired'], $cell['soon']));
+                    $cell = $matrix['cells'][$area['id']][$type['id']] ?? null;
+                    if ($cell === null) {
+                        $html .= '<td>' . $color('·', 'muted') . '</td>';
+                        continue;
+                    }
+                    $detail = array_filter([
+                        $cell['expired'] ? $color((string) $cell['expired'], 'expired', true) : '',
+                        $cell['soon'] ? $color((string) $cell['soon'], 'soon', true) : '',
+                    ]);
+                    $html .= '<td><b>' . $cell['total'] . '</b>' . ($detail !== [] ? '<br>' . implode(' ', $detail) : '') . '</td>';
                 }
                 $html .= $td((string) $matrix['area_totals'][$area['id']], ' style="font-weight:bold;"') . '</tr>';
             }
@@ -1335,45 +1352,56 @@ final class Renewal extends CommonGLPI
             return self::makePdfResponse($html, $title, 'renewal-summary', $orientation, $format, $matrix['total']);
         }
 
+        // Park by type / by area, as on screen. With ticked lines: only those
+        // lines and their "Selection" sum; otherwise every line and the total.
         $is_type = $report !== 'area';
         $title   = $is_type ? __('Park by computer type', 'renewalplan') : __('Park by area of use', 'renewalplan');
         $summary = self::addPercentages($is_type ? $data['type_summary'] : $data['area_summary'], $picks);
-        $labels  = self::getStatusLabels();
+        $lines   = $summary['lines'];
+        $footer  = [__('Total', 'renewalplan'), $summary['total']];
+        if ($summary['selection'] !== null) {
+            $lines  = array_values(array_filter(
+                $lines,
+                static fn(array $line): bool => in_array($line['id'] === 0 ? -1 : $line['id'], $picks, true),
+            ));
+            $footer = [__('Selection', 'renewalplan'), $summary['selection']];
+        }
+        $months = (int) Config::getValues()['warning_months'];
 
         $html = self::getPdfIntro($filters, [
-            sprintf(_n('%d computer', '%d computers', $summary['total']['total'], 'renewalplan'), $summary['total']['total']),
+            sprintf(_n('%d computer', '%d computers', $footer[1]['total'], 'renewalplan'), $footer[1]['total']),
         ]);
+        $right = ' align="right"';
         $html .= '<table border="1" cellpadding="3"><thead><tr' . $head . '>'
             . $th($is_type ? ComputerType::getTypeName(1) : Area::getTypeName(1), ' width="28%"')
-            . $th(__('Park', 'renewalplan'), ' width="12%" align="right"')
-            . $th($labels[self::STATUS_EXPIRED], ' width="10%" align="right"') . $th('%', ' width="10%" align="right"')
-            . $th($labels[self::STATUS_SOON], ' width="10%" align="right"') . $th('%', ' width="10%" align="right"')
-            . $th(__('To renew', 'renewalplan'), ' width="10%" align="right"') . $th('%', ' width="10%" align="right"')
+            . $th(__('Park', 'renewalplan'), ' width="9%"' . $right)
+            . $th($labels[self::STATUS_EXPIRED], ' width="11%"' . $right) . $th('%', ' width="9%"' . $right)
+            . '<th width="15%"' . $right . '>' . htmlescape($labels[self::STATUS_SOON])
+            . ' <span style="font-weight:normal;">(' . htmlescape(sprintf(_n('%d month', '%d months', $months, 'renewalplan'), $months)) . ')</span></th>'
+            . $th('%', ' width="9%"' . $right)
+            . $th(__('To renew', 'renewalplan'), ' width="10%"' . $right) . $th('%', ' width="9%"' . $right)
             . '</tr></thead><tbody>';
-        $line_html = static function (string $name, array $line, string $style = '') use ($td): string {
-            $right = ' align="right"';
+        $line_html = static function (string $name, array $line, string $style = '') use ($color, $right): string {
+            $cell = static fn(string $html, string $width): string => '<td width="' . $width . '"' . $right . '>' . $html . '</td>';
 
-            return '<tr' . $style . '>' . $td($name, ' width="28%"')
-                . $td((string) $line['total'], ' width="12%"' . $right)
-                . $td((string) $line['expired'], ' width="10%"' . $right) . $td($line['expired_pct'], ' width="10%"' . $right)
-                . $td((string) $line['soon'], ' width="10%"' . $right) . $td($line['soon_pct'], ' width="10%"' . $right)
-                . $td((string) $line['renew'], ' width="10%"' . $right) . $td($line['renew_pct'], ' width="10%"' . $right)
+            return '<tr' . $style . '><td width="28%">' . htmlescape($name) . '</td>'
+                . $cell('<b>' . $line['total'] . '</b>', '9%')
+                . $cell($color((string) $line['expired'], 'expired'), '11%') . $cell($color($line['expired_pct'], 'expired'), '9%')
+                . $cell($color((string) $line['soon'], 'soon'), '15%') . $cell($color($line['soon_pct'], 'soon'), '9%')
+                . $cell($color((string) $line['renew'], 'renew'), '10%') . $cell($color($line['renew_pct'], 'renew'), '9%')
                 . '</tr>';
         };
-        foreach ($summary['lines'] as $line) {
+        foreach ($lines as $line) {
             $html .= $line_html($line['name'], $line);
         }
-        if ($summary['selection'] !== null) {
-            $names = array_map(
-                static fn(array $line): string => $line['name'],
-                array_filter($summary['lines'], static fn(array $line): bool => in_array($line['id'] === 0 ? -1 : $line['id'], $picks, true)),
-            );
-            $html .= $line_html(__('Selection', 'renewalplan') . ': ' . implode(', ', $names), $summary['selection'], ' style="background-color:#dbe7f7;font-weight:bold;"');
-        }
-        $html .= $line_html(__('Total', 'renewalplan'), $summary['total'], ' style="font-weight:bold;"');
+        $html .= $line_html(
+            $footer[0],
+            $footer[1],
+            $summary['selection'] !== null ? ' style="background-color:#dbe7f7;font-weight:bold;"' : ' style="font-weight:bold;"',
+        );
         $html .= '</tbody></table>';
 
-        return self::makePdfResponse($html, $title, $is_type ? 'renewal-park-by-type' : 'renewal-park-by-area', $orientation, $format, $summary['total']['total']);
+        return self::makePdfResponse($html, $title, $is_type ? 'renewal-park-by-type' : 'renewal-park-by-area', $orientation, $format, $footer[1]['total']);
     }
 
     /**
