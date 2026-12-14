@@ -54,7 +54,7 @@ $filters = Renewal::getFilters(Renewal::applyRememberedPageSize($params));
 // as title
 if (in_array($_GET['export'] ?? '', ['pdf', 'csv'], true) && isset($_GET['savedreport'])) {
     $report = SavedReport::getReport(is_scalar($_GET['savedreport']) ? (int) $_GET['savedreport'] : 0);
-    if ($report === null || $report['filter_missing']) {
+    if ($report === null || $report['filter_missing'] || ($_GET['export'] === 'csv' && $report['kind'] !== SavedReport::KIND_LIST)) {
         throw new Glpi\Exception\Http\NotFoundHttpException();
     }
     $report_filters = Renewal::getFilters($report['filters']);

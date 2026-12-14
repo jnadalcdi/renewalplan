@@ -327,77 +327,118 @@ $(() => {
     });
 });
 
-// Saved reports: configurator (new / edit) and delete
+// Saved reports: the menu shows the reports of the open tab (list or
+// summaries); configurators (new / edit) and delete
 $(() => {
-    const form = document.querySelector('[data-renewalplan-report-form]');
-    if (!form) {
+    const menu = document.querySelector('[data-renewalplan-saved-reports]');
+    if (!menu) {
         return;
     }
-    const modal = form.closest('.modal');
-    const title = modal.querySelector('.modal-title');
-
-    // Fill the form: the report being edited, or a new one with the columns
-    // chosen by the user and the active saved filter, if any
-    modal.addEventListener('show.bs.modal', (event) => {
-        const button = event.relatedTarget instanceof Element ? event.relatedTarget.closest('[data-renewalplan-report-edit]') : null;
-        let report   = null;
-        try {
-            report = button ? JSON.parse(button.dataset.renewalplanReportEdit) : null;
-        } catch (e) {
-            report = null;
-        }
-        let columns  = [];
-        try {
-            columns = report ? report.columns : JSON.parse(form.dataset.defaultColumns || '[]');
-        } catch (e) {
-            columns = [];
-        }
-        title.textContent         = report ? form.dataset.titleEdit : form.dataset.titleNew;
-        form.elements.id.value    = report ? report.id : 0;
-        form.elements.name.value  = report ? report.name : '';
-        form.elements.filter.value = String(report ? report.filter : (form.dataset.activeFilter || 0));
-        if (form.elements.filter.selectedIndex < 0) {
-            form.elements.filter.value = '0';
-        }
-        form.elements.paper.value = report ? report.paper : 'A4-L';
-        form.querySelectorAll('input[name="columns[]"]').forEach((check) => {
-            check.checked = columns.includes(check.value);
+    const activeTab = () => document.querySelector('[data-renewalplan-tab].active')?.dataset.renewalplanTab || 'list';
+    const showTab   = () => {
+        const tab = activeTab();
+        menu.querySelectorAll('[data-renewalplan-report-kind]').forEach((item) => {
+            item.hidden = item.dataset.renewalplanReportKind !== tab;
         });
-    });
-    modal.addEventListener('shown.bs.modal', () => form.elements.name.focus());
+    };
+    showTab();
+    document.addEventListener('shown.bs.tab', showTab);
+    menu.closest('.dropdown')?.addEventListener('show.bs.dropdown', showTab);
 
-    form.addEventListener('submit', (event) => {
-        event.preventDefault();
-        const columns = [...form.querySelectorAll('input[name="columns[]"]:checked')].map((check) => check.value);
-        if (columns.length === 0) {
-            showRenewalplanError(form.dataset.empty);
-            return;
-        }
-        $.ajax({
-            url: form.dataset.renewalplanReportForm,
-            type: 'POST',
-            dataType: 'json',
-            data: {
+    const checkAll = (form, name, values) => {
+        form.querySelectorAll(`input[name="${name}"]`).forEach((check) => {
+            check.checked = values.includes(check.value);
+        });
+    };
+    const checked = (form, name) => [...form.querySelectorAll(`input[name="${name}"]:checked`)].map((check) => check.value);
+
+    document.querySelectorAll('[data-renewalplan-report-form]').forEach((form) => {
+        const modal   = form.closest('.modal');
+        const title   = modal.querySelector('.modal-title');
+        const summary = form.dataset.kind === 'summaries';
+
+        // Fill the form: the report being edited, or a new one
+        modal.addEventListener('show.bs.modal', (event) => {
+            const button = event.relatedTarget instanceof Element ? event.relatedTarget.closest('[data-renewalplan-report-edit]') : null;
+            let report   = null;
+            try {
+                report = button ? JSON.parse(button.dataset.renewalplanReportEdit) : null;
+            } catch (e) {
+                report = null;
+            }
+            title.textContent        = report ? form.dataset.titleEdit : form.dataset.titleNew;
+            form.elements.id.value   = report ? report.id : 0;
+            form.elements.name.value = report ? report.name : '';
+
+            if (summary) {
+                // New: every box, and the lines ticked now in the park boxes
+                const ticked = (group) => [...document.querySelectorAll(`[data-renewalplan-group-summary="${group}"] tr[data-renewalplan-group-id]`)]
+                    .filter((row) => row.querySelector('[data-renewalplan-group-pick]').checked)
+                    .map((row) => row.dataset.renewalplanGroupId);
+                checkAll(form, 'reports[]', report ? report.reports : [...form.querySelectorAll('input[name="reports[]"]')].map((c) => c.value));
+                checkAll(form, 'pick_type[]', (report ? report.pick_type : ticked('type')).map(String));
+                checkAll(form, 'pick_area[]', (report ? report.pick_area : ticked('area')).map(String));
+                form.elements.paper.value = report ? report.paper : 'A4-P';
+                return;
+            }
+            let columns = [];
+            try {
+                columns = report ? report.columns : JSON.parse(form.dataset.defaultColumns || '[]');
+            } catch (e) {
+                columns = [];
+            }
+            form.elements.filter.value = String(report ? report.filter : (form.dataset.activeFilter || 0));
+            if (form.elements.filter.selectedIndex < 0) {
+                form.elements.filter.value = '0';
+            }
+            form.elements.paper.value = report ? report.paper : 'A4-L';
+            checkAll(form, 'columns[]', columns);
+        });
+        modal.addEventListener('shown.bs.modal', () => form.elements.name.focus());
+
+        form.addEventListener('submit', (event) => {
+            event.preventDefault();
+            const data = {
                 action: 'save',
+                kind: form.dataset.kind,
                 id: form.elements.id.value,
                 name: form.elements.name.value.trim(),
-                filter: form.elements.filter.value,
                 paper: form.elements.paper.value,
-                columns,
-            },
-        }).done(() => {
-            window.location.reload();
-        }).fail((xhr) => {
-            showRenewalplanError(xhr.responseJSON?.error || form.dataset.error);
+            };
+            if (summary) {
+                data.reports   = checked(form, 'reports[]');
+                data.pick_type = checked(form, 'pick_type[]');
+                data.pick_area = checked(form, 'pick_area[]');
+                if (data.reports.length === 0) {
+                    showRenewalplanError(form.dataset.empty);
+                    return;
+                }
+            } else {
+                data.filter  = form.elements.filter.value;
+                data.columns = checked(form, 'columns[]');
+                if (data.columns.length === 0) {
+                    showRenewalplanError(form.dataset.empty);
+                    return;
+                }
+            }
+            $.ajax({
+                url: form.dataset.renewalplanReportForm,
+                type: 'POST',
+                dataType: 'json',
+                data,
+            }).done(() => {
+                window.location.reload();
+            }).fail((xhr) => {
+                showRenewalplanError(xhr.responseJSON?.error || form.dataset.error);
+            });
         });
     });
 
-    document.addEventListener('click', (event) => {
+    menu.addEventListener('click', (event) => {
         const button = event.target instanceof Element && event.target.closest('[data-renewalplan-report-delete]');
         if (!button || !window.confirm(button.dataset.confirm)) {
             return;
         }
-        const menu = button.closest('[data-renewalplan-saved-reports]');
         $.ajax({
             url: menu.dataset.renewalplanSavedReports,
             type: 'POST',

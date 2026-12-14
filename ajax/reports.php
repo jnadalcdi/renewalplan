@@ -37,7 +37,8 @@ use GlpiPlugin\Renewalplan\SavedReport;
 use Symfony\Component\HttpFoundation\JsonResponse;
 
 // Saved reports of the renewal plan ("Saved reports" menu): create or change
-// one (name, saved filter, columns, paper), delete one.
+// one (name; saved filter and columns, or summary boxes and lines; paper),
+// delete one.
 // POST only; GLPI checks the CSRF token sent in the X-Glpi-Csrf-Token header.
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     return new JsonResponse(['error' => 'Method not allowed'], 405, ['Allow' => 'POST']);
@@ -57,9 +58,15 @@ switch ($action) {
         [$format, $orientation] = array_pad(explode('-', is_string($_POST['paper'] ?? null) ? $_POST['paper'] : '', 2), 2, '');
         $error = SavedReport::saveReport(
             $id,
+            is_string($_POST['kind'] ?? null) ? $_POST['kind'] : SavedReport::KIND_LIST,
             is_string($_POST['name'] ?? null) ? $_POST['name'] : '',
             is_scalar($_POST['filter'] ?? null) ? (int) $_POST['filter'] : 0,
             array_values(array_filter((array) ($_POST['columns'] ?? []), 'is_string')),
+            [
+                'reports'   => array_values(array_filter((array) ($_POST['reports'] ?? []), 'is_string')),
+                'pick_type' => (array) ($_POST['pick_type'] ?? []),
+                'pick_area' => (array) ($_POST['pick_area'] ?? []),
+            ],
             $format,
             $orientation,
         );

@@ -38,16 +38,19 @@
                     data-bs-auto-close="outside" aria-expanded="false">
                 <i class="ti ti-report"></i>
                 <span>{{ __('Saved reports', 'renewalplan') }}</span>
-                {% if saved_reports is not empty %}<span class="badge bg-secondary-lt ms-1">{{ saved_reports|length }}</span>{% endif %}
+
             </button>
             <div class="dropdown-menu dropdown-menu-end p-0" style="min-width: 24rem; max-width: 32rem"
                  data-renewalplan-saved-reports="{{ reports_url }}"
                  data-error="{{ __('The change could not be saved.', 'renewalplan') }}">
                 {% for report in saved_reports %}
-                    <div class="px-3 py-2 border-bottom">
+                    <div class="px-3 py-2 border-bottom" data-renewalplan-report-kind="{{ report.kind }}">
                         <div class="d-flex align-items-start gap-2">
                             <div class="me-auto">
                                 <div class="fw-bold">{{ report.name }}</div>
+                                {% if report.kind == 'summaries' %}
+                                <div class="small text-muted">{{ report.box_names }} · {{ report.paper }}</div>
+                                {% else %}
                                 <div class="small text-muted">
                                     {% if report.filter_missing %}
                                         <span class="text-danger"><i class="ti ti-alert-triangle"></i> {{ __('Its saved filter was deleted: edit the report.', 'renewalplan') }}</span>
@@ -59,6 +62,7 @@
                                 <div class="small text-muted text-truncate" style="max-width: 20rem" title="{{ report.column_names }}">
                                     {{ __('Columns', 'renewalplan') }}: {{ report.column_names }}
                                 </div>
+                                {% endif %}
                                 {% if report.author %}
                                     <div class="small text-muted">{{ __('Created by %s', 'renewalplan')|format(report.author) }}</div>
                                 {% endif %}
@@ -67,12 +71,14 @@
                                 {% if not report.filter_missing %}
                                     <a class="btn btn-primary" href="{{ report.pdf_url }}" target="_blank" rel="noopener"
                                        title="{{ __('Print (PDF)', 'renewalplan') }}"><i class="ti ti-file-type-pdf"></i></a>
-                                    <a class="btn btn-outline-secondary" href="{{ report.csv_url }}"
-                                       title="{{ __('Export to Excel (CSV)', 'renewalplan') }}"><i class="ti ti-file-spreadsheet"></i></a>
+                                    {% if report.kind == 'list' %}
+                                        <a class="btn btn-outline-secondary" href="{{ report.csv_url }}"
+                                           title="{{ __('Export to Excel (CSV)', 'renewalplan') }}"><i class="ti ti-file-spreadsheet"></i></a>
+                                    {% endif %}
                                 {% endif %}
                                 {% if report.can_manage %}
                                     <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal"
-                                            data-bs-target="#renewalplan-report-modal" data-renewalplan-report-edit="{{ report.data }}"
+                                            data-bs-target="#renewalplan-{{ report.kind == 'summaries' ? 'summary-report' : 'report' }}-modal" data-renewalplan-report-edit="{{ report.data }}"
                                             title="{{ __('Edit') }}"><i class="ti ti-pencil"></i></button>
                                     <button type="button" class="btn btn-outline-danger" data-renewalplan-report-delete="{{ report.id }}"
                                             data-confirm="{{ __('Delete the saved report "%s"?', 'renewalplan')|format(report.name) }}"
@@ -81,22 +87,28 @@
                             </div>
                         </div>
                     </div>
-                {% else %}
-                    <div class="px-3 py-2 small text-muted">
-                        {% if can_manage_reports %}
-                            {{ __('No saved report yet: choose a saved filter, the columns and the paper, and print it with one click.', 'renewalplan') }}
-                        {% else %}
-                            {{ __('No saved report yet. Super-admins create them.', 'renewalplan') }}
-                        {% endif %}
-                    </div>
                 {% endfor %}
-                {% if can_manage_reports %}
-                    <div class="px-3 py-2">
-                        <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#renewalplan-report-modal">
-                            <i class="ti ti-plus me-1"></i>{{ __('New report', 'renewalplan') }}
-                        </button>
-                    </div>
-                {% endif %}
+                {# Empty message and "New report" of each tab #}
+                {% for kind, modal in {'list': 'renewalplan-report-modal', 'summaries': 'renewalplan-summary-report-modal'} %}
+                    {% if saved_reports|filter(report => report.kind == kind) is empty %}
+                        <div class="px-3 py-2 small text-muted" data-renewalplan-report-kind="{{ kind }}">
+                            {% if not can_manage_reports %}
+                                {{ __('No saved report yet. Super-admins create them.', 'renewalplan') }}
+                            {% elseif kind == 'list' %}
+                                {{ __('No saved report yet: choose a saved filter, the columns and the paper, and print it with one click.', 'renewalplan') }}
+                            {% else %}
+                                {{ __('No saved report of summaries yet: choose the boxes, their lines and the paper, and print it with one click.', 'renewalplan') }}
+                            {% endif %}
+                        </div>
+                    {% endif %}
+                    {% if can_manage_reports %}
+                        <div class="px-3 py-2" data-renewalplan-report-kind="{{ kind }}">
+                            <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#{{ modal }}">
+                                <i class="ti ti-plus me-1"></i>{{ kind == 'list' ? __('New report', 'renewalplan') : __('New report of summaries', 'renewalplan') }}
+                            </button>
+                        </div>
+                    {% endif %}
+                {% endfor %}
             </div>
         </div>
         {% if can_config %}
@@ -577,7 +589,7 @@
     {% if can_manage_reports %}
     <div class="modal fade" id="renewalplan-report-modal" tabindex="-1" aria-labelledby="renewalplan-report-modal-title" aria-hidden="true">
         <div class="modal-dialog modal-dialog-scrollable">
-            <form class="modal-content" data-renewalplan-report-form="{{ reports_url }}"
+            <form class="modal-content" data-renewalplan-report-form="{{ reports_url }}" data-kind="list"
                   data-title-new="{{ __('New report', 'renewalplan') }}" data-title-edit="{{ __('Edit the report', 'renewalplan') }}"
                   data-empty="{{ __('Tick at least one column.', 'renewalplan') }}"
                   data-error="{{ __('The change could not be saved.', 'renewalplan') }}"
@@ -619,6 +631,67 @@
                                     <input type="checkbox" class="form-check-input" name="columns[]" value="{{ key }}">
                                     <span class="form-check-label">{{ column.label }}</span>
                                 </label>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-link link-secondary" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="ti ti-device-floppy me-1"></i>{{ __('Save', 'renewalplan') }}
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+        {# Configurator of a saved report of the "Summaries" tab, super-admins only #}
+    <div class="modal fade" id="renewalplan-summary-report-modal" tabindex="-1" aria-labelledby="renewalplan-summary-report-modal-title" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <form class="modal-content" data-renewalplan-report-form="{{ reports_url }}" data-kind="summaries"
+                  data-title-new="{{ __('New report of summaries', 'renewalplan') }}" data-title-edit="{{ __('Edit the report', 'renewalplan') }}"
+                  data-empty="{{ __('Tick at least one summary to print.', 'renewalplan') }}"
+                  data-error="{{ __('The change could not be saved.', 'renewalplan') }}">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="renewalplan-summary-report-modal-title">{{ __('New report of summaries', 'renewalplan') }}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ __('Close') }}"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="id" value="0">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label" for="renewalplan-summary-report-name">{{ __('Name') }}</label>
+                            <input type="text" class="form-control" id="renewalplan-summary-report-name" name="name" maxlength="100" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label" for="renewalplan-summary-report-paper">{{ __('Paper:', 'renewalplan') }}</label>
+                            <select class="form-select" id="renewalplan-summary-report-paper" name="paper">
+                                {% for option in pdf_options %}
+                                    <option value="{{ option.format }}-{{ option.orientation }}">{{ option.label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-hint mb-3">{{ __('Whole park: the filters of the list do not apply here.', 'renewalplan') }}</div>
+                    <div class="row">
+                        {% for box, title in summary_boxes %}
+                            {% set group_summary = box == 'type' ? type_summary : (box == 'area' ? area_summary : null) %}
+                            {% set none_id = box == 'type' ? type_none : area_none %}
+                            <div class="col-md-4 mb-3">
+                                <label class="form-check fw-bold">
+                                    <input type="checkbox" class="form-check-input" name="reports[]" value="{{ box }}">
+                                    <span class="form-check-label">{{ title }}</span>
+                                </label>
+                                {% if group_summary %}
+                                    <div class="small text-muted mb-1">{{ __('Lines (none ticked = all):', 'renewalplan') }}</div>
+                                    <div class="border rounded p-2" style="max-height: 14rem; overflow-y: auto">
+                                        {% for line in group_summary.lines %}
+                                            <label class="form-check mb-1">
+                                                <input type="checkbox" class="form-check-input" name="pick_{{ box }}[]" value="{{ line.id ?: none_id }}">
+                                                <span class="form-check-label {{ line.id ? '' : 'text-muted' }}">{{ line.name }}</span>
+                                            </label>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
                             </div>
                         {% endfor %}
                     </div>

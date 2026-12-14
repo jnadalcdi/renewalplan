@@ -47,6 +47,12 @@ final class SavedReport extends CommonDBTM
 {
     public const NAME_MAX_LENGTH = 100;
 
+    /** Report of the "List" tab: a saved filter and columns */
+    public const KIND_LIST = 'list';
+
+    /** Report of the "Summaries" tab: boxes and lines of the park boxes */
+    public const KIND_SUMMARIES = 'summaries';
+
     public static function getTypeName($nb = 0): string
     {
         return _n('Saved report', 'Saved reports', $nb, 'renewalplan');
@@ -77,9 +83,33 @@ final class SavedReport extends CommonDBTM
     }
 
     /**
+     * Valid settings of a summaries report: boxes in their order (all if
+     * none) and the lines of the park boxes (ids, -1 = without; none = all).
+     *
+     * @param array<string, mixed> $summaries
+     *
+     * @return array{reports: array<int, string>, pick_type: array<int, int>, pick_area: array<int, int>}
+     */
+    private static function cleanSummaries(array $summaries): array
+    {
+        $boxes   = array_keys(Renewal::getPdfReportTitles());
+        $reports = array_values(array_intersect($boxes, (array) ($summaries['reports'] ?? [])));
+        $ids     = static fn(string $key): array => array_values(array_unique(array_filter(
+            array_map('intval', array_filter((array) ($summaries[$key] ?? []), 'is_scalar')),
+            static fn(int $id): bool => $id > 0 || $id === -1,
+        )));
+
+        return [
+            'reports'   => $reports !== [] ? $reports : $boxes,
+            'pick_type' => $ids('pick_type'),
+            'pick_area' => $ids('pick_area'),
+        ];
+    }
+
+    /**
      * One saved report as an array (null if it does not exist).
      *
-     * @return array{id: int, name: string, savedfilters_id: int, filter_name: ?string, filter_missing: bool, filters: array<string, mixed>, columns: array<int, string>, format: string, orientation: string, can_manage: bool, author: string}|null
+     * @return array{id: int, kind: string, name: string, savedfilters_id: int, filter_name: ?string, filter_missing: bool, filters: array<string, mixed>, columns: array<int, string>, summaries: array{reports: array<int, string>, pick_type: array<int, int>, pick_area: array<int, int>}, format: string, orientation: string, can_manage: bool, author: string}|null
      */
     public static function getReport(int $id): ?array
     {
@@ -94,7 +124,7 @@ final class SavedReport extends CommonDBTM
     /**
      * Every saved report, sorted by name.
      *
-     * @return array<int, array{id: int, name: string, savedfilters_id: int, filter_name: ?string, filter_missing: bool, filters: array<string, mixed>, columns: array<int, string>, format: string, orientation: string, can_manage: bool, author: string}>
+     * @return array<int, array{id: int, kind: string, name: string, savedfilters_id: int, filter_name: ?string, filter_missing: bool, filters: array<string, mixed>, columns: array<int, string>, summaries: array{reports: array<int, string>, pick_type: array<int, int>, pick_area: array<int, int>}, format: string, orientation: string, can_manage: bool, author: string}>
      */
     public static function getAll(): array
     {
@@ -109,7 +139,7 @@ final class SavedReport extends CommonDBTM
     /**
      * @param array<string, mixed> $row
      *
-     * @return array{id: int, name: string, savedfilters_id: int, filter_name: ?string, filter_missing: bool, filters: array<string, mixed>, columns: array<int, string>, format: string, orientation: string, can_manage: bool, author: string}
+     * @return array{id: int, kind: string, name: string, savedfilters_id: int, filter_name: ?string, filter_missing: bool, filters: array<string, mixed>, columns: array<int, string>, summaries: array{reports: array<int, string>, pick_type: array<int, int>, pick_area: array<int, int>}, format: string, orientation: string, can_manage: bool, author: string}
      */
     private static function toArray(array $row): array
     {
@@ -120,15 +150,18 @@ final class SavedReport extends CommonDBTM
         $found     = $filter_id > 0 && $filter->getFromDB($filter_id);
         $filters   = $found ? json_decode((string) $filter->fields['filters'], true) : [];
         $columns   = json_decode((string) $row['columns'], true);
+        $summaries = json_decode((string) ($row['summaries'] ?? ''), true);
 
         return [
             'id'              => (int) $row['id'],
+            'kind'            => ($row['kind'] ?? '') === self::KIND_SUMMARIES ? self::KIND_SUMMARIES : self::KIND_LIST,
             'name'            => (string) $row['name'],
             'savedfilters_id' => $filter_id,
             'filter_name'     => $found ? (string) $filter->fields['name'] : null,
             'filter_missing'  => $filter_id > 0 && !$found,
             'filters'         => is_array($filters) ? $filters : [],
             'columns'         => self::cleanColumns(is_array($columns) ? $columns : []),
+            'summaries'       => self::cleanSummaries(is_array($summaries) ? $summaries : []),
             'format'          => in_array($row['format'], Renewal::PDF_FORMATS, true) ? (string) $row['format'] : 'A4',
             'orientation'     => in_array($row['orientation'], Renewal::PDF_ORIENTATIONS, true) ? (string) $row['orientation'] : 'L',
             'can_manage'      => self::canManage(),
@@ -137,13 +170,15 @@ final class SavedReport extends CommonDBTM
     }
 
     /**
-     * Create (id 0) or change a saved report.
+     * Create (id 0) or change a saved report: of the list (saved filter and
+     * columns) or of the summaries (boxes and lines).
      *
-     * @param array<int, mixed> $columns
+     * @param array<int, mixed>    $columns   list report
+     * @param array<string, mixed> $summaries summaries report: reports[], pick_type[], pick_area[]
      *
      * @return string|null error message, null on success
      */
-    public static function saveReport(int $id, string $name, int $savedfilters_id, array $columns, string $format, string $orientation): ?string
+    public static function saveReport(int $id, string $kind, string $name, int $savedfilters_id, array $columns, array $summaries, string $format, string $orientation): ?string
     {
         $failed = __('The change could not be saved.', 'renewalplan');
         if (!self::canManage()) {
@@ -156,9 +191,20 @@ final class SavedReport extends CommonDBTM
         if ($savedfilters_id < 0 || ($savedfilters_id > 0 && !(new SavedFilter())->getFromDB($savedfilters_id))) {
             return $failed;
         }
-        $columns = array_values(array_intersect(array_keys(Renewal::getReportColumns()), $columns));
-        if ($columns === []) {
-            return __('Tick at least one column.', 'renewalplan');
+        $kind = $kind === self::KIND_SUMMARIES ? self::KIND_SUMMARIES : self::KIND_LIST;
+        if ($kind === self::KIND_SUMMARIES) {
+            if (array_intersect(array_keys(Renewal::getPdfReportTitles()), (array) ($summaries['reports'] ?? [])) === []) {
+                return __('Tick at least one summary to print.', 'renewalplan');
+            }
+            $savedfilters_id = 0;
+            $columns         = Renewal::DEFAULT_REPORT_COLUMNS;
+            $summaries       = self::cleanSummaries($summaries);
+        } else {
+            $columns = array_values(array_intersect(array_keys(Renewal::getReportColumns()), $columns));
+            if ($columns === []) {
+                return __('Tick at least one column.', 'renewalplan');
+            }
+            $summaries = [];
         }
 
         $other = new self();
@@ -167,8 +213,10 @@ final class SavedReport extends CommonDBTM
         }
 
         $input = [
+            'kind'                            => $kind,
             'name'                            => $name,
             SavedFilter::getForeignKeyField() => $savedfilters_id,
+            'summaries'                       => json_encode($summaries),
             'columns'                         => json_encode($columns),
             'format'                          => in_array($format, Renewal::PDF_FORMATS, true) ? $format : 'A4',
             'orientation'                     => in_array($orientation, Renewal::PDF_ORIENTATIONS, true) ? $orientation : 'L',
@@ -201,6 +249,11 @@ final class SavedReport extends CommonDBTM
 
         $table = self::getTable();
         if ($DB->tableExists($table)) {
+            // 0.20.0: reports of the "Summaries" tab
+            if (!$DB->fieldExists($table, 'kind', false)) {
+                $DB->doQuery("ALTER TABLE `$table` ADD `kind` varchar(20) NOT NULL DEFAULT 'list' AFTER `users_id`, ADD `summaries` text AFTER `columns`, ADD KEY `kind` (`kind`)");
+            }
+
             return;
         }
         $sign = \DBConnection::getDefaultPrimaryKeySignOption();
@@ -209,15 +262,18 @@ final class SavedReport extends CommonDBTM
             "CREATE TABLE `$table` (
                 `id` int {$sign} NOT NULL AUTO_INCREMENT,
                 `users_id` int {$sign} NOT NULL DEFAULT '0',
+                `kind` varchar(20) NOT NULL DEFAULT 'list',
                 `name` varchar(255) NOT NULL DEFAULT '',
                 `$fk` int {$sign} NOT NULL DEFAULT '0',
                 `columns` text,
+                `summaries` text,
                 `format` varchar(10) NOT NULL DEFAULT 'A4',
                 `orientation` varchar(1) NOT NULL DEFAULT 'L',
                 `date_mod` timestamp NULL DEFAULT NULL,
                 `date_creation` timestamp NULL DEFAULT NULL,
                 PRIMARY KEY (`id`),
                 KEY `users_id` (`users_id`),
+                KEY `kind` (`kind`),
                 KEY `name` (`name`),
                 KEY `$fk` (`$fk`),
                 KEY `date_mod` (`date_mod`),
