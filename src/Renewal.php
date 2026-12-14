@@ -77,7 +77,11 @@ final class Renewal extends CommonGLPI
     /** Session key remembering the rows per page chosen by the user. */
     private const SESSION_PAGE_SIZE = 'plugin_renewalplan_page_size';
 
-    private const SORTS = ['expiry', 'name', 'area', 'type', 'location', 'buy_date'];
+    /** Sortable columns of the list (sort=area,-expiry: several levels, "-" = descending). */
+    private const SORTS = ['review', 'status', 'name', 'area', 'type', 'location', 'user', 'serial', 'buy_date', 'expiry'];
+
+    /** Maximum number of sort levels. */
+    private const SORT_LEVELS = 4;
 
     public static $rightname = 'computer';
 
@@ -173,7 +177,7 @@ final class Renewal extends CommonGLPI
      *
      * @param array<string, mixed> $params
      *
-     * @return array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, order: string, page: int, limit: int}
+     * @return array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, page: int, limit: int}
      */
     public static function getFilters(array $params): array
     {
@@ -208,8 +212,7 @@ final class Renewal extends CommonGLPI
             'year'         => max(0, $int('year')),
             'review'       => $int('review') === 1,
             'edit'         => $int('edit') === 1,
-            'sort'         => in_array($sort, self::SORTS, true) ? $sort : 'expiry',
-            'order'        => $string('order') === 'desc' ? 'desc' : 'asc',
+            'sort'         => self::parseSort($sort, $string('order')),
             'page'         => max(1, $int('page')),
             'limit'        => in_array($int('limit'), self::PAGE_SIZES, true) ? $int('limit') : self::PAGE_SIZE,
         ];
@@ -316,7 +319,7 @@ final class Renewal extends CommonGLPI
     /**
      * Rows of the dashboard, with counters and pagination.
      *
-     * @param array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, order: string, page: int, limit: int} $filters
+     * @param array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, page: int, limit: int} $filters
      *
      * @return array{rows: array<int, array<string, mixed>>, renew_count: int, total: int, page: int, pages: int, counters: array<string, int>, years: array<int, int>}
      */
@@ -359,7 +362,7 @@ final class Renewal extends CommonGLPI
 
         $rows = array_values(array_filter($rows, $matches_status_year));
 
-        self::sortRows($rows, $filters['sort'], $filters['order']);
+        self::sortRows($rows, $filters['sort']);
 
         $total = count($rows);
         $pages = max(1, (int) ceil($total / $filters['limit']));
@@ -708,35 +711,118 @@ final class Renewal extends CommonGLPI
     /**
      * @param array<int, array<string, mixed>> $rows
      */
-    private static function sortRows(array &$rows, string $sort, string $order): void
+    /**
+     * Sort levels of the list from the "sort" parameter: "area,-expiry" =
+     * area ascending, then renewal date descending. Unknown or repeated
+     * columns are dropped. Also reads the old single-column form
+     * (sort=area&order=desc) of links and saved filters of older versions.
+     */
+    public static function parseSort(string $sort, string $legacy_order = ''): string
     {
-        $key = match ($sort) {
-            'name'     => 'name',
-            'area'     => 'area',
-            'type'     => 'type',
-            'location' => 'location',
-            'buy_date' => 'buy_date',
-            default    => 'expiry',
+        if ($sort !== '' && !str_contains($sort, ',') && !str_starts_with($sort, '-') && $legacy_order === 'desc') {
+            $sort = '-' . $sort;
+        }
+
+        $levels = [];
+        foreach (explode(',', $sort) as $level) {
+            $level = trim($level);
+            $key   = ltrim($level, '-');
+            if (in_array($key, self::SORTS, true) && !isset($levels[$key]) && count($levels) < self::SORT_LEVELS) {
+                $levels[$key] = str_starts_with($level, '-') ? '-' . $key : $key;
+            }
+        }
+
+        return $levels === [] ? 'expiry' : implode(',', $levels);
+    }
+
+    /**
+     * Header links to sort the list: a click sorts by that column only
+     * (again: reverse order); Shift/Ctrl + click adds it as next level
+     * (again: reverse, a third time: remove it).
+     *
+     * @return array<string, array{single: string, multi: string, level: ?int, desc: bool}>
+     */
+    private static function getSortLinks(string $sort): array
+    {
+        $levels = explode(',', $sort);
+        $links  = [];
+        foreach (self::SORTS as $key) {
+            $position = null;
+            foreach ($levels as $i => $level) {
+                if (ltrim($level, '-') === $key) {
+                    $position = $i;
+                }
+            }
+            $desc = $position !== null && str_starts_with($levels[$position], '-');
+
+            // Single click: only this column; reverse it if it is already the only one ascending
+            $single = ($position === 0 && count($levels) === 1 && !$desc) ? '-' . $key : $key;
+
+            // Shift + click: add as next level, or reverse, or remove
+            $multi = $levels;
+            if ($position === null) {
+                $multi[] = $key;
+            } elseif (!$desc) {
+                $multi[$position] = '-' . $key;
+            } else {
+                unset($multi[$position]);
+            }
+
+            $links[$key] = [
+                'single' => $single,
+                'multi'  => self::parseSort(implode(',', $multi)),
+                'level'  => $position !== null ? $position + 1 : null,
+                'desc'   => $desc,
+            ];
+        }
+
+        return $links;
+    }
+
+    /**
+     * Sort the rows by several levels; empty values always last.
+     *
+     * @param array<int, array<string, mixed>> $rows
+     */
+    private static function sortRows(array &$rows, string $sort): void
+    {
+        // Status by severity, "to renew" first
+        $status_rank = [self::STATUS_EXPIRED => 1, self::STATUS_SOON => 2, self::STATUS_OK => 3, self::STATUS_NODATA => 4];
+        $value = static fn(array $row, string $key): mixed => match ($key) {
+            'status' => $status_rank[$row['status']],
+            'review' => $row['review'] ? 1 : 2,
+            default  => $row[$key],
         };
-        $direction = $order === 'desc' ? -1 : 1;
 
-        usort($rows, static function (array $a, array $b) use ($key, $direction): int {
-            $va = $a[$key];
-            $vb = $b[$key];
-            // Empty values always last, whatever the direction.
-            if ($va === null || $va === '') {
-                return ($vb === null || $vb === '') ? strcasecmp($a['name'], $b['name']) : 1;
-            }
-            if ($vb === null || $vb === '') {
-                return -1;
+        $levels = [];
+        foreach (explode(',', $sort) as $level) {
+            $levels[] = [ltrim($level, '-'), str_starts_with($level, '-') ? -1 : 1];
+        }
+
+        usort($rows, static function (array $a, array $b) use ($levels, $value): int {
+            foreach ($levels as [$key, $direction]) {
+                $va = $value($a, $key);
+                $vb = $value($b, $key);
+                $a_empty = $va === null || $va === '';
+                $b_empty = $vb === null || $vb === '';
+                if ($a_empty || $b_empty) {
+                    if ($a_empty !== $b_empty) {
+                        return $a_empty ? 1 : -1;
+                    }
+                    continue;
+                }
+                $cmp = is_int($va) && is_int($vb) ? $va <=> $vb : strnatcasecmp((string) $va, (string) $vb);
+                if ($cmp !== 0) {
+                    return $direction * $cmp;
+                }
             }
 
-            return $direction * (strnatcasecmp((string) $va, (string) $vb) ?: strcasecmp($a['name'], $b['name']));
+            return strcasecmp($a['name'], $b['name']);
         });
     }
 
     /**
-     * @param array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, order: string, page: int, limit: int} $filters
+     * @param array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, page: int, limit: int} $filters
      */
     public static function showDashboard(array $filters): void
     {
@@ -772,6 +858,7 @@ final class Renewal extends CommonGLPI
             'page'             => $data['page'],
             'page_sizes'       => self::PAGE_SIZES,
             'pdf_options'      => self::getPdfOptions(),
+            'sort_links'       => self::getSortLinks($filters['sort']),
             'saved_filters'    => self::getSavedFiltersForDisplay($filters),
             'filters_url'      => self::getUpdateURL('filters.php'),
             'current_query'    => http_build_query(SavedFilter::extract($filters)),
@@ -1068,7 +1155,7 @@ final class Renewal extends CommonGLPI
     /**
      * The filtered list (all pages) as a CSV file readable by Excel.
      *
-     * @param array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, order: string, page: int, limit: int} $filters
+     * @param array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, page: int, limit: int} $filters
      */
     public static function getCsvResponse(array $filters): Response
     {
@@ -1161,7 +1248,7 @@ final class Renewal extends CommonGLPI
      * The filtered list (all pages) as a PDF to print, with GLPI's PDF engine
      * (GLPIPDF / TCPDF, user's PDF font preference). Opened in the browser.
      *
-     * @param array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, order: string, page: int, limit: int} $filters
+     * @param array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, page: int, limit: int} $filters
      */
     public static function getPdfResponse(array $filters, string $orientation, string $format): Response
     {

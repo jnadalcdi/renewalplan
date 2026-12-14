@@ -16,7 +16,8 @@
 - **Pestaña *Resúmenes***: la matriz por área y tipo, el **parque por tipo de ordenador** y el **parque por área de uso**: cuántos equipos hay en cada línea, cuántos están caducados, cuántos caducan pronto y cuántos están marcados para renovar, con su porcentaje. Se pueden marcar varias líneas (por ejemplo, torres y portátiles) para ver su suma, y se pueden imprimir juntos en un mismo PDF los recuadros que elijas.
 - **Edición directa en la tabla** del área de uso, tipo, ubicación, usuario y fecha de compra. La tabla se abre en modo lectura; el botón *Editar tabla* activa la edición. Cada cambio se guarda al momento y la fila recalcula su fecha de renovación y su color.
 - **Marca "Renovar"** (en modo edición): una casilla por equipo para elegir cuáles se van a renovar (por ejemplo, de entre los caducados), con filtro "Solo a renovar" para verlos, imprimirlos o exportarlos, y un botón para quitar todas las marcas al terminar.
-- **Filtros guardados**: cada usuario puede guardar los filtros actuales con un nombre (por ejemplo, "CPD torres y portátiles") y aplicarlos después con un clic desde un botón; uno de ellos puede abrirse por defecto.
+- **Filtros guardados**: cada usuario puede guardar los filtros actuales con un nombre (por ejemplo, "CPD torres y portátiles") y aplicarlos después con un clic desde un botón; se pueden actualizar con los filtros actuales, renombrar o eliminar, y uno de ellos puede abrirse por defecto.
+- **Orden por varias columnas**: clic en una cabecera para ordenar por ella; Mayús + clic para añadirla como criterio siguiente.
 - **Exportación** de la lista filtrada a CSV (Excel) y a **PDF para imprimir**, en A4 o A3, vertical o apaisado.
 - **Configuración** (*Configuración > General > Plan de renovación*): meses de aviso y estados de GLPI que se excluyen del plan (por ejemplo, equipos dados de baja).
 

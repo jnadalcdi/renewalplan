@@ -321,6 +321,15 @@ $(() => {
     }
 });
 
+// List headers: Shift/Ctrl + click adds the column as next sort level
+document.addEventListener('click', (event) => {
+    const link = event.target instanceof Element && event.target.closest('[data-renewalplan-sort-multi]');
+    if (link && (event.shiftKey || event.ctrlKey || event.metaKey)) {
+        event.preventDefault();
+        window.location.href = link.dataset.renewalplanSortMulti;
+    }
+});
+
 // Saved filters: save the current filters under a name, delete, open by default
 $(() => {
     const bar = document.querySelector('[data-renewalplan-saved-filters]');
@@ -354,10 +363,19 @@ $(() => {
         if (!item) {
             return;
         }
+        const action = item.dataset.renewalplanFilterAction;
         if (item.dataset.confirm && !window.confirm(item.dataset.confirm)) {
             return;
         }
-        send({action: item.dataset.renewalplanFilterAction, id: item.dataset.id});
+        if (action === 'rename') {
+            const name = window.prompt(item.dataset.prompt, item.dataset.name);
+            if (name !== null && name.trim() !== '' && name.trim() !== item.dataset.name) {
+                send({action, id: item.dataset.id, name: name.trim()});
+            }
+            return;
+        }
+        // update: current filters and sort of the page
+        send({action, id: item.dataset.id, query: bar.dataset.currentQuery});
     });
 });
 

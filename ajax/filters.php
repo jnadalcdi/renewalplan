@@ -62,6 +62,20 @@ switch ($action) {
 
         return $error === null ? new JsonResponse(['ok' => true]) : new JsonResponse(['error' => $error], 422);
 
+    case 'update':
+        // Replace the saved filters by the current ones
+        $params = [];
+        parse_str(is_string($_POST['query'] ?? null) ? ltrim($_POST['query'], '?') : '', $params);
+
+        return SavedFilter::updateFiltersForCurrentUser($id, Renewal::getFilters($params))
+            ? new JsonResponse(['ok' => true])
+            : new JsonResponse(['error' => $failed], 422);
+
+    case 'rename':
+        $error = SavedFilter::renameForCurrentUser($id, is_string($_POST['name'] ?? null) ? $_POST['name'] : '');
+
+        return $error === null ? new JsonResponse(['ok' => true]) : new JsonResponse(['error' => $error], 422);
+
     case 'delete':
         return SavedFilter::deleteForCurrentUser($id)
             ? new JsonResponse(['ok' => true])

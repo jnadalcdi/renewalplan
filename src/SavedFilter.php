@@ -45,7 +45,7 @@ final class SavedFilter extends CommonDBTM
     public const NAME_MAX_LENGTH = 100;
 
     /** Filter keys stored (not the page, rows per page or edit mode). */
-    public const KEYS = ['q', 'area', 'type', 'locations_id', 'status', 'year', 'review', 'sort', 'order'];
+    public const KEYS = ['q', 'area', 'type', 'locations_id', 'status', 'year', 'review', 'sort'];
 
     public static function getTypeName($nb = 0): string
     {
@@ -140,6 +140,42 @@ final class SavedFilter extends CommonDBTM
         }
 
         return null;
+    }
+
+    /**
+     * Replace the filters of a saved filter by the current ones (same name).
+     *
+     * @param array<string, mixed> $filters sanitized filters
+     */
+    public static function updateFiltersForCurrentUser(int $id, array $filters): bool
+    {
+        $saved = self::getOwn($id);
+
+        return $saved !== null && $saved->update([
+            'id'      => $id,
+            'filters' => json_encode(self::extract($filters)),
+        ]);
+    }
+
+    /**
+     * @return string|null error message, null on success
+     */
+    public static function renameForCurrentUser(int $id, string $name): ?string
+    {
+        $name  = trim($name);
+        $saved = self::getOwn($id);
+        if ($saved === null) {
+            return __('The change could not be saved.', 'renewalplan');
+        }
+        if ($name === '' || mb_strlen($name) > self::NAME_MAX_LENGTH) {
+            return sprintf(__('The name is required and cannot exceed %d characters.', 'renewalplan'), self::NAME_MAX_LENGTH);
+        }
+        $other = new self();
+        if ($other->getFromDBByCrit(['users_id' => Session::getLoginUserID(), 'name' => $name]) && $other->getID() !== $id) {
+            return __('You already have a saved filter with this name.', 'renewalplan');
+        }
+
+        return $saved->update(['id' => $id, 'name' => $name]) ? null : __('The change could not be saved.', 'renewalplan');
     }
 
     public static function deleteForCurrentUser(int $id): bool

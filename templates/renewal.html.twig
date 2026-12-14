@@ -6,14 +6,21 @@
  # -------------------------------------------------------------------------
  #}
 
-{% macro sort_link(label, key, filters, base_url) %}
-    {% set active = filters.sort == key %}
-    {% set next_order = active and filters.order == 'asc' ? 'desc' : 'asc' %}
-    <a href="{{ base_url }}?{{ filters|merge({'sort': key, 'order': next_order, 'page': 1})|url_encode }}"
+{# Sortable header: click = only this column; Shift/Ctrl + click = add as next level (JS) #}
+{% macro sort_link(label, key, filters, base_url, sort_links, icon = null) %}
+    {% set link = sort_links[key] %}
+    <a href="{{ base_url }}?{{ filters|merge({'sort': link.single, 'page': 1})|url_encode }}"
+       data-renewalplan-sort-multi="{{ base_url }}?{{ filters|merge({'sort': link.multi, 'page': 1})|url_encode }}"
+       title="{{ __('Shift + click to sort by several columns', 'renewalplan') }}"
        class="text-reset text-nowrap">
-        {{ label }}
-        {% if active %}
-            <i class="ti {{ filters.order == 'asc' ? 'ti-sort-ascending' : 'ti-sort-descending' }}"></i>
+        {% if icon %}
+            <i class="{{ icon }}" title="{{ label }}"></i><span class="visually-hidden">{{ label }}</span>
+        {% else %}
+            {{ label }}
+        {% endif %}
+        {% if link.level %}
+            <i class="ti {{ link.desc ? 'ti-sort-descending' : 'ti-sort-ascending' }}"></i>
+            {% if sort_links|filter(l => l.level)|length > 1 %}<sup>{{ link.level }}</sup>{% endif %}
         {% endif %}
     </a>
 {% endmacro %}
@@ -150,6 +157,19 @@
                                 </button>
                             </li>
                             <li>
+                                <button type="button" class="dropdown-item" data-renewalplan-filter-action="update" data-id="{{ saved.id }}"
+                                        {% if saved.active %}disabled{% endif %}
+                                        data-confirm="{{ __('Replace the filters saved in "%s" by the current filters and sort?', 'renewalplan')|format(saved.name) }}">
+                                    <i class="ti ti-refresh me-2"></i>{{ __('Update with the current filters', 'renewalplan') }}
+                                </button>
+                            </li>
+                            <li>
+                                <button type="button" class="dropdown-item" data-renewalplan-filter-action="rename" data-id="{{ saved.id }}"
+                                        data-name="{{ saved.name }}" data-prompt="{{ __('New name of the filter:', 'renewalplan') }}">
+                                    <i class="ti ti-pencil me-2"></i>{{ __('Rename') }}
+                                </button>
+                            </li>
+                            <li>
                                 <button type="button" class="dropdown-item text-danger" data-renewalplan-filter-action="delete" data-id="{{ saved.id }}"
                                         data-confirm="{{ __('Delete the saved filter "%s"?', 'renewalplan')|format(saved.name) }}">
                                     <i class="ti ti-trash me-2"></i>{{ __('Delete') }}
@@ -234,7 +254,6 @@
                         </div>
                         <div class="col-12 col-md-4 col-xl-2 d-flex gap-2">
                             <input type="hidden" name="sort" value="{{ filters.sort }}">
-                            <input type="hidden" name="order" value="{{ filters.order }}">
                             <input type="hidden" name="limit" value="{{ filters.limit }}">
                             {% if filters.edit %}
                                 <input type="hidden" name="edit" value="1">
@@ -308,19 +327,16 @@
                                data-renewalplan-error="{{ __('The change could not be saved.', 'renewalplan') }}">
                             <thead>
                                 <tr>
-                                    <th class="text-center" title="{{ __('To renew', 'renewalplan') }}">
-                                        <i class="ti ti-refresh"></i>
-                                        <span class="visually-hidden">{{ __('To renew', 'renewalplan') }}</span>
-                                    </th>
-                                    <th>{{ __('Status', 'renewalplan') }}</th>
-                                    <th>{{ _self.sort_link(__('Name'), 'name', filters, base_url) }}</th>
-                                    <th>{{ _self.sort_link(area_label, 'area', filters, base_url) }}</th>
-                                    <th>{{ _self.sort_link(type_label, 'type', filters, base_url) }}</th>
-                                    <th>{{ _self.sort_link('Location'|itemtype_name(1), 'location', filters, base_url) }}</th>
-                                    <th>{{ __('User') }}</th>
-                                    <th>{{ __('Serial number') }}</th>
-                                    <th>{{ _self.sort_link(__('Date of purchase'), 'buy_date', filters, base_url) }}</th>
-                                    <th>{{ _self.sort_link(__('Renewal date', 'renewalplan'), 'expiry', filters, base_url) }}</th>
+                                    <th class="text-center">{{ _self.sort_link(__('To renew', 'renewalplan'), 'review', filters, base_url, sort_links, 'ti ti-refresh') }}</th>
+                                    <th>{{ _self.sort_link(__('Status', 'renewalplan'), 'status', filters, base_url, sort_links) }}</th>
+                                    <th>{{ _self.sort_link(__('Name'), 'name', filters, base_url, sort_links) }}</th>
+                                    <th>{{ _self.sort_link(area_label, 'area', filters, base_url, sort_links) }}</th>
+                                    <th>{{ _self.sort_link(type_label, 'type', filters, base_url, sort_links) }}</th>
+                                    <th>{{ _self.sort_link('Location'|itemtype_name(1), 'location', filters, base_url, sort_links) }}</th>
+                                    <th>{{ _self.sort_link(__('User'), 'user', filters, base_url, sort_links) }}</th>
+                                    <th>{{ _self.sort_link(__('Serial number'), 'serial', filters, base_url, sort_links) }}</th>
+                                    <th>{{ _self.sort_link(__('Date of purchase'), 'buy_date', filters, base_url, sort_links) }}</th>
+                                    <th>{{ _self.sort_link(__('Renewal date', 'renewalplan'), 'expiry', filters, base_url, sort_links) }}</th>
                                     <th>{{ __('Remaining', 'renewalplan') }}</th>
                                 </tr>
                             </thead>
