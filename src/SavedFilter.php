@@ -35,10 +35,14 @@ namespace GlpiPlugin\Renewalplan;
 
 use CommonDBTM;
 use Session;
+use User;
 
 /**
- * Filters of the renewal plan saved by a user under a name, shown as
- * buttons above the filters. One of them can open by default.
+ * Filters of the renewal plan saved under a name, shown as buttons above
+ * the filters. Global: every user of the plan sees and applies them.
+ * Anyone can create one; only its creator or an administrator (config
+ * UPDATE right) can update, rename or delete it. Which one opens by
+ * default is a personal choice (UserPreference).
  */
 final class SavedFilter extends CommonDBTM
 {
@@ -65,20 +69,31 @@ final class SavedFilter extends CommonDBTM
     }
 
     /**
-     * Saved filters of the current user, sorted by name.
-     *
-     * @return array<int, array{id: int, name: string, filters: array<string, mixed>, is_default: bool}>
+     * Whether the current user may update, rename or delete a saved filter.
      */
-    public static function getForCurrentUser(): array
+    private static function canManage(int $users_id): bool
     {
-        $list = [];
-        foreach ((new self())->find(['users_id' => Session::getLoginUserID()], ['name']) as $row) {
+        return $users_id === (int) Session::getLoginUserID() || Session::haveRight('config', UPDATE);
+    }
+
+    /**
+     * Every saved filter, sorted by name, with the default one of the current user.
+     *
+     * @return array<int, array{id: int, name: string, filters: array<string, mixed>, is_default: bool, can_manage: bool, author: string}>
+     */
+    public static function getAll(): array
+    {
+        $default = UserPreference::getDefaultFilterId();
+        $list    = [];
+        foreach ((new self())->find([], ['name']) as $row) {
             $filters = json_decode((string) $row['filters'], true);
             $list[]  = [
                 'id'         => (int) $row['id'],
                 'name'       => (string) $row['name'],
                 'filters'    => is_array($filters) ? $filters : [],
-                'is_default' => (bool) $row['is_default'],
+                'is_default' => (int) $row['id'] === $default,
+                'can_manage' => self::canManage((int) $row['users_id']),
+                'author'     => (int) $row['users_id'] > 0 ? User::getFriendlyNameById((int) $row['users_id']) : '',
             ];
         }
 
@@ -92,50 +107,66 @@ final class SavedFilter extends CommonDBTM
      */
     public static function getDefaultParams(): ?array
     {
-        foreach (self::getForCurrentUser() as $saved) {
-            if ($saved['is_default']) {
-                return $saved['filters'];
-            }
+        $saved = new self();
+        $id    = UserPreference::getDefaultFilterId();
+        if ($id > 0 && $saved->getFromDB($id)) {
+            $filters = json_decode((string) $saved->fields['filters'], true);
+
+            return is_array($filters) ? $filters : null;
+        }
+
+        return null;
+    }
+
+    private static function checkName(string $name): ?string
+    {
+        if ($name === '' || mb_strlen($name) > self::NAME_MAX_LENGTH) {
+            return sprintf(__('The name is required and cannot exceed %d characters.', 'renewalplan'), self::NAME_MAX_LENGTH);
         }
 
         return null;
     }
 
     /**
-     * Save filters under a name for the current user (replaces a filter of the same name).
+     * Save filters under a name. A filter of the same name is replaced if
+     * the user may manage it.
      *
      * @param array<string, mixed> $filters sanitized filters
      *
      * @return string|null error message, null on success
      */
-    public static function saveForCurrentUser(string $name, array $filters): ?string
+    public static function saveNew(string $name, array $filters): ?string
     {
-        $name = trim($name);
-        if ($name === '' || mb_strlen($name) > self::NAME_MAX_LENGTH) {
-            return sprintf(__('The name is required and cannot exceed %d characters.', 'renewalplan'), self::NAME_MAX_LENGTH);
+        $name  = trim($name);
+        $error = self::checkName($name);
+        if ($error !== null) {
+            return $error;
         }
-
-        $input = [
-            'users_id' => Session::getLoginUserID(),
-            'name'     => $name,
-            'filters'  => json_encode(self::extract($filters)),
-        ];
+        $json = json_encode(self::extract($filters));
 
         $saved = new self();
-        if ($saved->getFromDBByCrit(['users_id' => $input['users_id'], 'name' => $name])) {
-            return $saved->update(['id' => $saved->getID()] + $input) ? null : __('The change could not be saved.', 'renewalplan');
+        if ($saved->getFromDBByCrit(['name' => $name])) {
+            if (!self::canManage((int) $saved->fields['users_id'])) {
+                return __('A saved filter with this name already exists.', 'renewalplan');
+            }
+
+            return $saved->update(['id' => $saved->getID(), 'filters' => $json]) ? null : __('The change could not be saved.', 'renewalplan');
         }
 
-        return $saved->add($input) !== false ? null : __('The change could not be saved.', 'renewalplan');
+        return $saved->add([
+            'users_id' => Session::getLoginUserID(),
+            'name'     => $name,
+            'filters'  => $json,
+        ]) !== false ? null : __('The change could not be saved.', 'renewalplan');
     }
 
     /**
-     * A saved filter of the current user, or null.
+     * A saved filter the current user may manage, or null.
      */
-    private static function getOwn(int $id): ?self
+    private static function getManageable(int $id): ?self
     {
         $saved = new self();
-        if ($id > 0 && $saved->getFromDBByCrit(['id' => $id, 'users_id' => Session::getLoginUserID()])) {
+        if ($id > 0 && $saved->getFromDB($id) && self::canManage((int) $saved->fields['users_id'])) {
             return $saved;
         }
 
@@ -147,9 +178,9 @@ final class SavedFilter extends CommonDBTM
      *
      * @param array<string, mixed> $filters sanitized filters
      */
-    public static function updateFiltersForCurrentUser(int $id, array $filters): bool
+    public static function updateFilters(int $id, array $filters): bool
     {
-        $saved = self::getOwn($id);
+        $saved = self::getManageable($id);
 
         return $saved !== null && $saved->update([
             'id'      => $id,
@@ -160,79 +191,86 @@ final class SavedFilter extends CommonDBTM
     /**
      * @return string|null error message, null on success
      */
-    public static function renameForCurrentUser(int $id, string $name): ?string
+    public static function rename(int $id, string $name): ?string
     {
         $name  = trim($name);
-        $saved = self::getOwn($id);
+        $saved = self::getManageable($id);
         if ($saved === null) {
-            return __('The change could not be saved.', 'renewalplan');
+            return __('You are not allowed to change this saved filter.', 'renewalplan');
         }
-        if ($name === '' || mb_strlen($name) > self::NAME_MAX_LENGTH) {
-            return sprintf(__('The name is required and cannot exceed %d characters.', 'renewalplan'), self::NAME_MAX_LENGTH);
+        $error = self::checkName($name);
+        if ($error !== null) {
+            return $error;
         }
         $other = new self();
-        if ($other->getFromDBByCrit(['users_id' => Session::getLoginUserID(), 'name' => $name]) && $other->getID() !== $id) {
-            return __('You already have a saved filter with this name.', 'renewalplan');
+        if ($other->getFromDBByCrit(['name' => $name]) && $other->getID() !== $id) {
+            return __('A saved filter with this name already exists.', 'renewalplan');
         }
 
         return $saved->update(['id' => $id, 'name' => $name]) ? null : __('The change could not be saved.', 'renewalplan');
     }
 
-    public static function deleteForCurrentUser(int $id): bool
+    public static function deleteManageable(int $id): bool
     {
-        $saved = self::getOwn($id);
+        $saved = self::getManageable($id);
 
         return $saved !== null && $saved->delete(['id' => $id], true);
     }
 
     /**
-     * Open this filter by default (or stop doing so); only one default per user.
+     * Open this filter by default for the current user (or stop doing so).
      */
-    public static function toggleDefaultForCurrentUser(int $id): bool
+    public static function toggleDefault(int $id): bool
     {
-        /** @var \DBmysql $DB */
-        global $DB;
-
-        $saved = self::getOwn($id);
-        if ($saved === null) {
+        if ($id <= 0 || !(new self())->getFromDB($id)) {
             return false;
         }
-        $make_default = !$saved->fields['is_default'];
 
-        $DB->update(self::getTable(), ['is_default' => 0], ['users_id' => Session::getLoginUserID()]);
-        if ($make_default) {
-            $DB->update(self::getTable(), ['is_default' => 1], ['id' => $id]);
-        }
-
-        return true;
+        return UserPreference::setDefaultFilterId(UserPreference::getDefaultFilterId() === $id ? 0 : $id);
     }
 
+    /**
+     * Create the table, or upgrade it from the per-user filters of 0.10–0.14:
+     * the "default" flag moves to the preferences of each user.
+     * Run after UserPreference::install().
+     */
     public static function install(): void
     {
         /** @var \DBmysql $DB */
         global $DB;
 
         $table = self::getTable();
-        if ($DB->tableExists($table)) {
+        if (!$DB->tableExists($table)) {
+            $sign = \DBConnection::getDefaultPrimaryKeySignOption();
+            $DB->doQuery(
+                "CREATE TABLE `$table` (
+                    `id` int {$sign} NOT NULL AUTO_INCREMENT,
+                    `users_id` int {$sign} NOT NULL DEFAULT '0',
+                    `name` varchar(255) NOT NULL DEFAULT '',
+                    `filters` text,
+                    `date_mod` timestamp NULL DEFAULT NULL,
+                    `date_creation` timestamp NULL DEFAULT NULL,
+                    PRIMARY KEY (`id`),
+                    KEY `users_id` (`users_id`),
+                    KEY `name` (`name`),
+                    KEY `date_mod` (`date_mod`),
+                    KEY `date_creation` (`date_creation`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=" . \DBConnection::getDefaultCharset()
+                . ' COLLATE=' . \DBConnection::getDefaultCollation() . ' ROW_FORMAT=DYNAMIC',
+            );
+
             return;
         }
 
-        $sign = \DBConnection::getDefaultPrimaryKeySignOption();
-        $DB->doQuery(
-            "CREATE TABLE `$table` (
-                `id` int {$sign} NOT NULL AUTO_INCREMENT,
-                `users_id` int {$sign} NOT NULL DEFAULT '0',
-                `name` varchar(255) NOT NULL DEFAULT '',
-                `filters` text,
-                `is_default` tinyint NOT NULL DEFAULT '0',
-                `date_mod` timestamp NULL DEFAULT NULL,
-                `date_creation` timestamp NULL DEFAULT NULL,
-                PRIMARY KEY (`id`),
-                UNIQUE KEY `user_name` (`users_id`, `name`),
-                KEY `date_mod` (`date_mod`),
-                KEY `date_creation` (`date_creation`)
-            ) ENGINE=InnoDB DEFAULT CHARSET=" . \DBConnection::getDefaultCharset()
-            . ' COLLATE=' . \DBConnection::getDefaultCollation() . ' ROW_FORMAT=DYNAMIC',
-        );
+        if ($DB->fieldExists($table, 'is_default', false)) {
+            foreach ($DB->request(['FROM' => $table, 'WHERE' => ['is_default' => 1]]) as $row) {
+                UserPreference::setDefaultFilterId((int) $row['id'], (int) $row['users_id']);
+            }
+            $DB->doQuery("ALTER TABLE `$table` DROP COLUMN `is_default`");
+        }
+        // Names were unique per user; now global (checked when saving)
+        if ($DB->doQuery("SHOW INDEX FROM `$table` WHERE `Key_name` = 'user_name'")->num_rows > 0) {
+            $DB->doQuery("ALTER TABLE `$table` DROP INDEX `user_name`, ADD KEY `users_id` (`users_id`), ADD KEY `name` (`name`)");
+        }
     }
 }

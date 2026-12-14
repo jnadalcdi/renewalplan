@@ -161,15 +161,15 @@
                 </div>
             </div>
 
-            {# Saved filters of the user: one button each, applied in one click #}
+            {# Saved filters (shared by all users): one button each, applied in one click #}
             <div class="d-flex flex-wrap align-items-center gap-2 mb-2" data-renewalplan-saved-filters="{{ filters_url }}"
                  data-current-query="{{ current_query }}"
                  data-error="{{ __('The change could not be saved.', 'renewalplan') }}">
-                <span class="text-muted"><i class="ti ti-bookmark me-1"></i>{{ __('My filters:', 'renewalplan') }}</span>
+                <span class="text-muted"><i class="ti ti-bookmark me-1"></i>{{ __('Saved filters:', 'renewalplan') }}</span>
                 {% for saved in saved_filters %}
                     <div class="btn-group btn-group-sm">
                         <a class="btn {{ saved.active ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ base_url }}?{{ saved.query }}"
-                           {% if saved.is_default %}title="{{ __('Opens by default', 'renewalplan') }}"{% endif %}>
+                           title="{{ saved.author ? __('Created by %s', 'renewalplan')|format(saved.author) : '' }}{{ saved.is_default ? ' · ' ~ __('Opens by default for you', 'renewalplan') : '' }}">
                             {% if saved.is_default %}<i class="ti ti-star-filled me-1"></i>{% endif %}{{ saved.name }}
                         </a>
                         <button type="button" class="btn {{ saved.active ? 'btn-primary' : 'btn-outline-primary' }} dropdown-toggle dropdown-toggle-split"
@@ -180,10 +180,12 @@
                                     {% if saved.is_default %}
                                         <i class="ti ti-star-off me-2"></i>{{ __('Do not open by default', 'renewalplan') }}
                                     {% else %}
-                                        <i class="ti ti-star me-2"></i>{{ __('Open by default', 'renewalplan') }}
+                                        <i class="ti ti-star me-2"></i>{{ __('Open by default for me', 'renewalplan') }}
                                     {% endif %}
                                 </button>
                             </li>
+                            {% if saved.can_manage %}
+                            <li><hr class="dropdown-divider"></li>
                             <li>
                                 <button type="button" class="dropdown-item" data-renewalplan-filter-action="update" data-id="{{ saved.id }}"
                                         data-confirm="{{ __('Replace the filters saved in %s by the current filters and sort?', 'renewalplan')|format(saved.name) }}">
@@ -202,6 +204,9 @@
                                     <i class="ti ti-trash me-2"></i>{{ __('Delete') }}
                                 </button>
                             </li>
+                            {% else %}
+                            <li><span class="dropdown-item-text small text-muted">{{ __('Only its creator or an administrator can change it.', 'renewalplan') }}</span></li>
+                            {% endif %}
                         </ul>
                     </div>
                 {% endfor %}

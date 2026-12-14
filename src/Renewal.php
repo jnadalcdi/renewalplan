@@ -1042,13 +1042,13 @@ final class Renewal extends CommonGLPI
      *
      * @param array<string, mixed> $filters current filters
      *
-     * @return array<int, array{id: int, name: string, query: string, is_default: bool, active: bool}>
+     * @return array<int, array{id: int, name: string, query: string, is_default: bool, can_manage: bool, author: string, active: bool}>
      */
     private static function getSavedFiltersForDisplay(array $filters): array
     {
         $current = SavedFilter::extract($filters);
         $list    = [];
-        foreach (SavedFilter::getForCurrentUser() as $saved) {
+        foreach (SavedFilter::getAll() as $saved) {
             // Sanitize again: the filters may have been saved by an older version
             $stored = SavedFilter::extract(self::getFilters($saved['filters']));
             $list[] = [
@@ -1056,6 +1056,8 @@ final class Renewal extends CommonGLPI
                 'name'       => $saved['name'],
                 'query'      => http_build_query($stored),
                 'is_default' => $saved['is_default'],
+                'can_manage' => $saved['can_manage'],
+                'author'     => $saved['author'],
                 'active'     => $stored == $current,
             ];
         }

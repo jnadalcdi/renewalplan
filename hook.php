@@ -83,8 +83,8 @@ function plugin_renewalplan_install(): bool
     ComputerArea::install();
     AreaTypePeriod::install();
     ReviewMark::install();
-    SavedFilter::install();
     UserPreference::install();
+    SavedFilter::install(); // after UserPreference: moves the default filters there
 
     // 0.2.x periods per computer type, replaced by areas of use
     $DB->dropTable('glpi_plugin_renewalplan_typeperiods', true);

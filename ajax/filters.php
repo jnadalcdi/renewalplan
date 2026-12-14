@@ -57,7 +57,7 @@ switch ($action) {
         // query: the query string of the page (current filters)
         $params = [];
         parse_str(is_string($_POST['query'] ?? null) ? ltrim($_POST['query'], '?') : '', $params);
-        $error = SavedFilter::saveForCurrentUser(
+        $error = SavedFilter::saveNew(
             is_string($_POST['name'] ?? null) ? $_POST['name'] : '',
             Renewal::getFilters($params),
         );
@@ -69,12 +69,12 @@ switch ($action) {
         $params = [];
         parse_str(is_string($_POST['query'] ?? null) ? ltrim($_POST['query'], '?') : '', $params);
 
-        return SavedFilter::updateFiltersForCurrentUser($id, Renewal::getFilters($params))
+        return SavedFilter::updateFilters($id, Renewal::getFilters($params))
             ? new JsonResponse(['ok' => true])
             : new JsonResponse(['error' => $failed], 422);
 
     case 'rename':
-        $error = SavedFilter::renameForCurrentUser($id, is_string($_POST['name'] ?? null) ? $_POST['name'] : '');
+        $error = SavedFilter::rename($id, is_string($_POST['name'] ?? null) ? $_POST['name'] : '');
 
         return $error === null ? new JsonResponse(['ok' => true]) : new JsonResponse(['error' => $error], 422);
 
@@ -85,12 +85,12 @@ switch ($action) {
             : new JsonResponse(['error' => $failed], 422);
 
     case 'delete':
-        return SavedFilter::deleteForCurrentUser($id)
+        return SavedFilter::deleteManageable($id)
             ? new JsonResponse(['ok' => true])
             : new JsonResponse(['error' => $failed], 422);
 
     case 'default':
-        return SavedFilter::toggleDefaultForCurrentUser($id)
+        return SavedFilter::toggleDefault($id)
             ? new JsonResponse(['ok' => true])
             : new JsonResponse(['error' => $failed], 422);
 }
