@@ -1002,6 +1002,7 @@ final class Renewal extends CommonGLPI
             'sort_levels'      => self::getSortLevelsForForm($filters['sort']),
             'report_columns'   => self::getReportColumns(),
             'default_columns'  => self::DEFAULT_REPORT_COLUMNS,
+            'report_groups'    => self::getReportGroups(),
             'saved_filters'    => self::getSavedFiltersForDisplay($filters),
             'saved_reports'    => self::getSavedReportsForDisplay($summary),
             'summary_boxes'    => self::getPdfReportTitles(),
@@ -1188,6 +1189,7 @@ final class Renewal extends CommonGLPI
                 'pdf_url'      => $base . '?' . http_build_query(['export' => 'pdf', 'savedreport' => $report['id']]),
                 'csv_url'      => $base . '?' . http_build_query(['export' => 'csv', 'savedreport' => $report['id']]),
                 'paper'        => $paper,
+                'group_name'   => self::getReportGroups()[$report['group_by']] ?? '',
                 'column_names' => implode(', ', array_map(static fn(string $key): string => $labels[$key], $report['columns'])),
                 'data'         => json_encode([
                     'id'          => $report['id'],
@@ -1198,6 +1200,7 @@ final class Renewal extends CommonGLPI
                     'pick_area'   => $report['summaries']['pick_area'],
                     'filter'      => $report['savedfilters_id'],
                     'columns'     => $report['columns'],
+                    'group_by'    => $report['group_by'],
                     'paper'       => $report['format'] . '-' . $report['orientation'],
                 ]),
             ];
@@ -1460,9 +1463,19 @@ final class Renewal extends CommonGLPI
         // Columns of the saved report
         $columns = array_intersect_key(self::getReportColumns(), array_flip($saved['columns']));
 
+        // Split into blocks: a title line before each one, an empty line between them
+        $blocks = self::groupRows($data['rows'], $saved['group_by']);
         $line(array_column($columns, 'label'));
-        foreach ($data['rows'] as $row) {
-            $line(array_map(static fn(string $key): string => self::getReportValue($row, $key, $labels), array_keys($columns)));
+        foreach ($blocks as $index => $block) {
+            if ($block['label'] !== '') {
+                if ($index > 0) {
+                    $line([]);
+                }
+                $line([sprintf('%s (%d)', $block['label'], count($block['rows']))]);
+            }
+            foreach ($block['rows'] as $row) {
+                $line(array_map(static fn(string $key): string => self::getReportValue($row, $key, $labels), array_keys($columns)));
+            }
         }
 
         rewind($out);
@@ -1503,6 +1516,66 @@ final class Renewal extends CommonGLPI
     }
 
     /**
+     * Fields a list report can be split into blocks by.
+     *
+     * @return array<string, string>
+     */
+    public static function getReportGroups(): array
+    {
+        return [
+            'area'     => Area::getTypeName(1),
+            'type'     => ComputerType::getTypeName(1),
+            'location' => Location::getTypeName(1),
+            'user'     => __('User'),
+            'status'   => __('Renewal status', 'renewalplan'),
+            'state'    => __('Computer status', 'renewalplan'),
+            'year'     => __('Renewal year', 'renewalplan'),
+            'review'   => __('To renew', 'renewalplan'),
+        ];
+    }
+
+    /**
+     * Rows split into blocks by a field, in a natural order (status from
+     * expired to missing data, years ascending, names alphabetically, empty
+     * values last), keeping the order of the rows within each block.
+     * Without a field: one block without title.
+     *
+     * @param array<int, array<string, mixed>> $rows
+     *
+     * @return array<int, array{label: string, rows: array<int, array<string, mixed>>}>
+     */
+    private static function groupRows(array $rows, string $group): array
+    {
+        if (!array_key_exists($group, self::getReportGroups())) {
+            return [['label' => '', 'rows' => $rows]];
+        }
+        $labels   = self::getStatusLabels();
+        $statuses = array_keys($labels);
+        $empty    = __('(empty)', 'renewalplan');
+
+        $blocks = [];
+        foreach ($rows as $row) {
+            [$sort, $label] = match ($group) {
+                'status' => [(string) array_search($row['status'], $statuses, true), $labels[$row['status']]],
+                'year'   => $row['expiry']
+                    ? [substr((string) $row['expiry'], 0, 4), substr((string) $row['expiry'], 0, 4)]
+                    : ['9999', __('Without renewal date', 'renewalplan')],
+                'review' => $row['review'] ? ['0', __('To renew', 'renewalplan')] : ['1', __('Not marked to renew', 'renewalplan')],
+                'area'   => [($row['area_id'] > 0 ? '0' : '1') . mb_strtolower((string) $row['area']), (string) $row['area']],
+                'type'   => [($row['type_id'] > 0 ? '0' : '1') . mb_strtolower((string) $row['type']), (string) $row['type']],
+                default  => (string) ($row[$group] ?? '') !== ''
+                    ? ['0' . mb_strtolower((string) $row[$group]), (string) $row[$group]]
+                    : ['1', $empty],
+            };
+            $blocks[$sort . "\0" . $label] ??= ['label' => $label, 'rows' => []];
+            $blocks[$sort . "\0" . $label]['rows'][] = $row;
+        }
+        ksort($blocks, SORT_STRING);
+
+        return array_values($blocks);
+    }
+
+    /**
      * PDF part with the filtered list (all pages): summary, filters in words
      * and the table with the report columns chosen by the user.
      *
@@ -1512,7 +1585,7 @@ final class Renewal extends CommonGLPI
      *
      * @return array{0: string, 1: int} HTML and number of computers
      */
-    private static function getListPdfSection(array $filters, array $columns): array
+    private static function getListPdfSection(array $filters, array $columns, string $group = ''): array
     {
         $data   = self::getDashboardData($filters, false);
         $labels = self::getStatusLabels();
@@ -1546,21 +1619,36 @@ final class Renewal extends CommonGLPI
             $html .= '<p><b>' . htmlescape(__('Filters', 'renewalplan')) . ':</b> ' . htmlescape($filter_text) . '</p>';
         }
 
-        $html .= '<table border="1" cellpadding="2"><thead><tr style="background-color:#dee2e6;font-weight:bold;">';
-        foreach ($columns as $column) {
-            $html .= '<th width="' . $column['width'] . '%">' . htmlescape($column['label']) . '</th>';
+        $groups = self::getReportGroups();
+        if (isset($groups[$group])) {
+            $html .= '<p><b>' . htmlescape(__('Blocks by', 'renewalplan')) . ':</b> ' . htmlescape($groups[$group]) . '</p>';
         }
-        $html .= '</tr></thead><tbody>';
 
-        foreach ($data['rows'] as $row) {
-            $html .= '<tr style="background-color:' . ($row['review'] ? self::RENEW_HIGHLIGHT : $backgrounds[$row['status']]) . ';">';
-            foreach ($columns as $key => $column) {
-                $html .= '<td width="' . $column['width'] . '%"' . ($key === 'review' ? ' align="center"' : '')
-                    . '>' . self::getReportPdfCell($row, $key, $labels) . '</td>';
+        // One table per block (one block without title if not split)
+        foreach (self::groupRows($data['rows'], $group) as $block) {
+            if ($block['label'] !== '') {
+                $html .= '<h4 style="background-color:#e7eef8;">' . htmlescape($block['label'])
+                    . ' <span style="font-weight:normal;">(' . htmlescape(sprintf(
+                        _n('%d computer', '%d computers', count($block['rows']), 'renewalplan'),
+                        count($block['rows']),
+                    )) . ')</span></h4>';
             }
-            $html .= '</tr>';
+            $html .= '<table border="1" cellpadding="2"><thead><tr style="background-color:#dee2e6;font-weight:bold;">';
+            foreach ($columns as $column) {
+                $html .= '<th width="' . $column['width'] . '%">' . htmlescape($column['label']) . '</th>';
+            }
+            $html .= '</tr></thead><tbody>';
+
+            foreach ($block['rows'] as $row) {
+                $html .= '<tr style="background-color:' . ($row['review'] ? self::RENEW_HIGHLIGHT : $backgrounds[$row['status']]) . ';">';
+                foreach ($columns as $key => $column) {
+                    $html .= '<td width="' . $column['width'] . '%"' . ($key === 'review' ? ' align="center"' : '')
+                        . '>' . self::getReportPdfCell($row, $key, $labels) . '</td>';
+                }
+                $html .= '</tr>';
+            }
+            $html .= '</tbody></table><br>';
         }
-        $html .= '</tbody></table>';
 
         return [$html, $data['total']];
     }
@@ -1782,7 +1870,7 @@ final class Renewal extends CommonGLPI
             return self::getSummaryPdfResponse($saved);
         }
 
-        [$html, $count] = self::getListPdfSection($filters, $saved['columns']);
+        [$html, $count] = self::getListPdfSection($filters, $saved['columns'], $saved['group_by']);
         $printed        = '<p>' . htmlescape(sprintf(__('Printed on %s', 'renewalplan'), Html::convDateTime(date('Y-m-d H:i:s')))) . '</p>';
 
         return self::makePdfResponse(

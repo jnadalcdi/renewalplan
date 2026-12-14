@@ -464,6 +464,7 @@ $(() => {
                 form.elements.filter.value = '0';
             }
             form.elements.paper.value = report ? report.paper : 'A4-L';
+            form.elements.group_by.value = report ? (report.group_by || '') : '';
             checkAll(form, 'columns[]', columns);
         });
         modal.addEventListener('shown.bs.modal', () => form.elements.name.focus());
@@ -486,7 +487,8 @@ $(() => {
                     return;
                 }
             } else {
-                data.filter  = form.elements.filter.value;
+                data.filter   = form.elements.filter.value;
+                data.group_by = form.elements.group_by.value;
                 data.columns = checked(form, 'columns[]');
                 if (data.columns.length === 0) {
                     showRenewalplanError(form.dataset.empty);

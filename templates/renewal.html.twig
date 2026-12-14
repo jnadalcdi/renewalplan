@@ -62,6 +62,9 @@
                                 <div class="small text-muted text-truncate" style="max-width: 20rem" title="{{ report.column_names }}">
                                     {{ __('Columns', 'renewalplan') }}: {{ report.column_names }}
                                 </div>
+                                {% if report.group_name %}
+                                    <div class="small text-muted">{{ __('Blocks by', 'renewalplan') }}: {{ report.group_name }}</div>
+                                {% endif %}
                                 {% endif %}
                                 {% if report.author %}
                                     <div class="small text-muted">{{ __('Created by %s', 'renewalplan')|format(report.author) }}</div>
@@ -625,6 +628,16 @@
                                 <option value="{{ option.format }}-{{ option.orientation }}">{{ option.label }}</option>
                             {% endfor %}
                         </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="renewalplan-report-group">{{ __('Split into blocks by', 'renewalplan') }}</label>
+                        <select class="form-select" id="renewalplan-report-group" name="group_by">
+                            <option value="">{{ __('No blocks (one list)', 'renewalplan') }}</option>
+                            {% for key, label in report_groups %}
+                                <option value="{{ key }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                        <div class="form-hint">{{ __('Each block has its title, its number of computers and its own table, in the PDF and the CSV.', 'renewalplan') }}</div>
                     </div>
                     <div class="form-label">{{ __('Columns', 'renewalplan') }}</div>
                     <div class="row">

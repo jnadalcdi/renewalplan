@@ -109,7 +109,7 @@ final class SavedReport extends CommonDBTM
     /**
      * One saved report as an array (null if it does not exist).
      *
-     * @return array{id: int, kind: string, name: string, savedfilters_id: int, filter_name: ?string, filter_missing: bool, filters: array<string, mixed>, columns: array<int, string>, summaries: array{reports: array<int, string>, pick_type: array<int, int>, pick_area: array<int, int>}, format: string, orientation: string, can_manage: bool, author: string}|null
+     * @return array{id: int, kind: string, name: string, savedfilters_id: int, filter_name: ?string, filter_missing: bool, filters: array<string, mixed>, columns: array<int, string>, group_by: string, summaries: array{reports: array<int, string>, pick_type: array<int, int>, pick_area: array<int, int>}, format: string, orientation: string, can_manage: bool, author: string}|null
      */
     public static function getReport(int $id): ?array
     {
@@ -124,7 +124,7 @@ final class SavedReport extends CommonDBTM
     /**
      * Every saved report, sorted by name.
      *
-     * @return array<int, array{id: int, kind: string, name: string, savedfilters_id: int, filter_name: ?string, filter_missing: bool, filters: array<string, mixed>, columns: array<int, string>, summaries: array{reports: array<int, string>, pick_type: array<int, int>, pick_area: array<int, int>}, format: string, orientation: string, can_manage: bool, author: string}>
+     * @return array<int, array{id: int, kind: string, name: string, savedfilters_id: int, filter_name: ?string, filter_missing: bool, filters: array<string, mixed>, columns: array<int, string>, group_by: string, summaries: array{reports: array<int, string>, pick_type: array<int, int>, pick_area: array<int, int>}, format: string, orientation: string, can_manage: bool, author: string}>
      */
     public static function getAll(): array
     {
@@ -139,7 +139,7 @@ final class SavedReport extends CommonDBTM
     /**
      * @param array<string, mixed> $row
      *
-     * @return array{id: int, kind: string, name: string, savedfilters_id: int, filter_name: ?string, filter_missing: bool, filters: array<string, mixed>, columns: array<int, string>, summaries: array{reports: array<int, string>, pick_type: array<int, int>, pick_area: array<int, int>}, format: string, orientation: string, can_manage: bool, author: string}
+     * @return array{id: int, kind: string, name: string, savedfilters_id: int, filter_name: ?string, filter_missing: bool, filters: array<string, mixed>, columns: array<int, string>, group_by: string, summaries: array{reports: array<int, string>, pick_type: array<int, int>, pick_area: array<int, int>}, format: string, orientation: string, can_manage: bool, author: string}
      */
     private static function toArray(array $row): array
     {
@@ -161,6 +161,7 @@ final class SavedReport extends CommonDBTM
             'filter_missing'  => $filter_id > 0 && !$found,
             'filters'         => is_array($filters) ? $filters : [],
             'columns'         => self::cleanColumns(is_array($columns) ? $columns : []),
+            'group_by'        => array_key_exists((string) ($row['group_by'] ?? ''), Renewal::getReportGroups()) ? (string) $row['group_by'] : '',
             'summaries'       => self::cleanSummaries(is_array($summaries) ? $summaries : []),
             'format'          => in_array($row['format'], Renewal::PDF_FORMATS, true) ? (string) $row['format'] : 'A4',
             'orientation'     => in_array($row['orientation'], Renewal::PDF_ORIENTATIONS, true) ? (string) $row['orientation'] : 'L',
@@ -178,7 +179,7 @@ final class SavedReport extends CommonDBTM
      *
      * @return string|null error message, null on success
      */
-    public static function saveReport(int $id, string $kind, string $name, int $savedfilters_id, array $columns, array $summaries, string $format, string $orientation): ?string
+    public static function saveReport(int $id, string $kind, string $name, int $savedfilters_id, array $columns, array $summaries, string $format, string $orientation, string $group_by = ''): ?string
     {
         $failed = __('The change could not be saved.', 'renewalplan');
         if (!self::canManage()) {
@@ -206,6 +207,7 @@ final class SavedReport extends CommonDBTM
             }
             $summaries = [];
         }
+        $group_by = $kind === self::KIND_LIST && array_key_exists($group_by, Renewal::getReportGroups()) ? $group_by : '';
 
         $other = new self();
         if ($other->getFromDBByCrit(['name' => $name]) && $other->getID() !== $id) {
@@ -217,6 +219,7 @@ final class SavedReport extends CommonDBTM
             'name'                            => $name,
             SavedFilter::getForeignKeyField() => $savedfilters_id,
             'summaries'                       => json_encode($summaries),
+            'group_by'                        => $group_by,
             'columns'                         => json_encode($columns),
             'format'                          => in_array($format, Renewal::PDF_FORMATS, true) ? $format : 'A4',
             'orientation'                     => in_array($orientation, Renewal::PDF_ORIENTATIONS, true) ? $orientation : 'L',
@@ -253,6 +256,10 @@ final class SavedReport extends CommonDBTM
             if (!$DB->fieldExists($table, 'kind', false)) {
                 $DB->doQuery("ALTER TABLE `$table` ADD `kind` varchar(20) NOT NULL DEFAULT 'list' AFTER `users_id`, ADD `summaries` text AFTER `columns`, ADD KEY `kind` (`kind`)");
             }
+            // 0.23.0: list reports split into blocks
+            if (!$DB->fieldExists($table, 'group_by', false)) {
+                $DB->doQuery("ALTER TABLE `$table` ADD `group_by` varchar(20) NOT NULL DEFAULT '' AFTER `columns`");
+            }
 
             return;
         }
@@ -266,6 +273,7 @@ final class SavedReport extends CommonDBTM
                 `name` varchar(255) NOT NULL DEFAULT '',
                 `$fk` int {$sign} NOT NULL DEFAULT '0',
                 `columns` text,
+                `group_by` varchar(20) NOT NULL DEFAULT '',
                 `summaries` text,
                 `format` varchar(10) NOT NULL DEFAULT 'A4',
                 `orientation` varchar(1) NOT NULL DEFAULT 'L',

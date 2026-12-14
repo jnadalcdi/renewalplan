@@ -69,6 +69,7 @@ switch ($action) {
             ],
             $format,
             $orientation,
+            is_string($_POST['group_by'] ?? null) ? $_POST['group_by'] : '',
         );
 
         return $error === null ? new JsonResponse(['ok' => true]) : new JsonResponse(['error' => $error], 422);
