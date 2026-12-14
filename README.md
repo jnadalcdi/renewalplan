@@ -27,6 +27,7 @@ La fecha de compra se toma de la **información financiera** de GLPI, por lo que
 ## Plan de renovación de licencias
 
 - **Panel *Activos > Plan de renovación de licencias***: las licencias de software de GLPI con su fecha de caducidad, las más urgentes primero: 🔴 **Vencida**, 🟠 **Vence pronto** (30 días por defecto, configurable), 🟢 **Al día** y ⚪ **Sin fecha de vencimiento**. Con contadores, búsqueda, filtro por tipo de licencia y estado, uso (asignadas / cantidad) y coste.
+- **Pestaña *Resúmenes*** del plan de licencias: una línea por software con todas sus licencias sumadas (número de licencias, en uso / cantidad, licencias por estado, próximo vencimiento y coste); al pulsar un software se ven sus licencias en la lista.
 - **Aviso por correo**: una acción automática diaria (*Plan de renovación: aviso por correo de las licencias a punto de vencer*) envía, por entidad, las licencias que entran en el plazo de aviso o que han vencido. Cada licencia se avisa una vez al entrar en el plazo y otra al vencer; si se renueva (nueva fecha de caducidad), se vuelve a avisar. La notificación (*Renewal plan - licenses about to expire*) se envía a los administradores y sus destinatarios se pueden cambiar en *Configuración > Notificaciones*. Requiere tener activadas las notificaciones por correo de GLPI.
 
 ## Requisitos

@@ -62,6 +62,24 @@
         </div>
     {% endif %}
 
+    {# Tabs: list of licenses / summary per software #}
+    <ul class="nav nav-tabs mb-3" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button type="button" class="nav-link active" data-bs-toggle="tab" data-bs-target="#renewalplan-licenses-list"
+                    role="tab" aria-controls="renewalplan-licenses-list" aria-selected="true">
+                <i class="ti ti-list me-1"></i>{{ __('List', 'renewalplan') }}
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button type="button" class="nav-link" data-bs-toggle="tab" data-bs-target="#renewalplan-licenses-summary"
+                    role="tab" aria-controls="renewalplan-licenses-summary" aria-selected="false">
+                <i class="ti ti-chart-bar me-1"></i>{{ __('Summaries', 'renewalplan') }}
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content">
+    <div class="tab-pane fade show active" id="renewalplan-licenses-list" role="tabpanel">
     {# Counters: click to filter by status #}
     <div class="row g-3 mb-3">
         {% for status, label in status_labels %}
@@ -120,6 +138,9 @@
                     </select>
                 </div>
                 <div class="col-12 col-md-2 d-flex gap-2">
+                    {% if filters.software %}
+                        <input type="hidden" name="software" value="{{ filters.software }}">
+                    {% endif %}
                     <button type="submit" class="btn btn-primary flex-fill">
                         <i class="ti ti-filter me-1"></i>{{ __('Filter', 'renewalplan') }}
                     </button>
@@ -130,6 +151,16 @@
             </div>
         </div>
     </form>
+
+    {% if filters.software %}
+        <div class="mb-2">
+            <span class="badge bg-primary-lt fs-4">
+                {{ _n('Software', 'Software', 1) }}: {{ software_name ?: filters.software }}
+                <a class="ms-1 text-reset" href="{{ base_url }}?{{ filters|merge({'software': 0})|url_encode }}"
+                   title="{{ __('Clear filters', 'renewalplan') }}"><i class="ti ti-x"></i></a>
+            </span>
+        </div>
+    {% endif %}
 
     {# Licenses, the soonest expiry first #}
     <div class="card">
@@ -191,5 +222,69 @@
                 </tbody>
             </table>
         </div>
+    </div>
+    </div>
+
+    {# Summary per software: all its licenses added up #}
+    <div class="tab-pane fade" id="renewalplan-licenses-summary" role="tabpanel">
+        <p class="text-muted small mb-2">
+            <i class="ti ti-info-circle me-1"></i>
+            {{ __('One line per software with all its licenses. All licenses: the filters of the list do not apply here. Click a software to see its licenses in the list.', 'renewalplan') }}
+        </p>
+        <div class="card">
+            <div class="table-responsive">
+                <table class="table table-sm table-vcenter card-table mb-0 text-end">
+                    <thead>
+                        <tr>
+                            <th class="text-start">{{ _n('Software', 'Software', 1) }}</th>
+                            <th>{{ _n('License', 'Licenses', 2) }}</th>
+                            <th>{{ __('In use / Number', 'renewalplan') }}</th>
+                            {% for status, label in status_labels %}
+                                <th><span class="badge bg-{{ status_colors[status] }} text-{{ status_colors[status] }}-fg">{{ label }}</span></th>
+                            {% endfor %}
+                            <th>{{ __('Next expiry', 'renewalplan') }}</th>
+                            <th>{{ __('Cost', 'renewalplan') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for line in summary.lines %}
+                            <tr class="{{ line.expired ? 'table-danger' : (line.soon ? 'table-warning' : '') }}">
+                                <td class="text-start">
+                                    <a class="fw-bold" href="{{ base_url }}?{{ {'software': line.id}|url_encode }}">{{ line.name ?: '—' }}</a>
+                                </td>
+                                <td>{{ line.licenses }}</td>
+                                <td class="text-nowrap {{ line.over ? 'text-danger fw-bold' : '' }}">{{ line.assigned }} / {{ line.number_text }}</td>
+                                {% for status, label in status_labels %}
+                                    <td class="{{ line[status] ? 'fw-bold text-' ~ status_colors[status] : 'text-muted' }}">
+                                        {% if line[status] %}
+                                            <a class="text-reset" href="{{ base_url }}?{{ {'software': line.id, 'status': status}|url_encode }}">{{ line[status] }}</a>
+                                        {% else %}0{% endif %}
+                                    </td>
+                                {% endfor %}
+                                <td class="text-nowrap">{{ line.next_text }}</td>
+                                <td class="text-nowrap">{{ line.cost_text }}</td>
+                            </tr>
+                        {% else %}
+                            <tr><td colspan="9" class="text-center text-muted py-4">{{ __('No license matches the filters.', 'renewalplan') }}</td></tr>
+                        {% endfor %}
+                    </tbody>
+                    {% if summary.lines is not empty %}
+                        <tfoot>
+                            <tr class="fw-bold">
+                                <td class="text-start">{{ __('Total', 'renewalplan') }}</td>
+                                <td>{{ summary.total.licenses }}</td>
+                                <td class="text-nowrap">{{ summary.total.assigned }} / {{ summary.total.number_text }}</td>
+                                {% for status, label in status_labels %}
+                                    <td>{{ summary.total[status] }}</td>
+                                {% endfor %}
+                                <td class="text-nowrap">{{ summary.total.next_text }}</td>
+                                <td class="text-nowrap">{{ summary.total.cost_text }}</td>
+                            </tr>
+                        </tfoot>
+                    {% endif %}
+                </table>
+            </div>
+        </div>
+    </div>
     </div>
 </div>

@@ -143,7 +143,7 @@ final class LicenseRenewal extends CommonGLPI
      *
      * @param array<string, mixed> $params
      *
-     * @return array{q: string, status: string, type: int}
+     * @return array{q: string, status: string, type: int, software: int}
      */
     public static function getFilters(array $params): array
     {
@@ -152,7 +152,9 @@ final class LicenseRenewal extends CommonGLPI
             ? $params['status'] : '';
         $type   = is_scalar($params['type'] ?? null) ? max(0, (int) $params['type']) : 0;
 
-        return ['q' => $q, 'status' => $status, 'type' => $type];
+        $software = is_scalar($params['software'] ?? null) ? max(0, (int) $params['software']) : 0;
+
+        return ['q' => $q, 'status' => $status, 'type' => $type, 'software' => $software];
     }
 
     /**
@@ -270,7 +272,72 @@ final class LicenseRenewal extends CommonGLPI
     }
 
     /**
-     * @param array{q: string, status: string, type: int} $filters
+     * Licenses added up per software (whole list, not the list filters):
+     * number of licenses, seats (unlimited if any license is), items using
+     * them, licenses per status, next expiry and cost. Alphabetical.
+     *
+     * @param array<int, array<string, mixed>> $licenses
+     *
+     * @return array{lines: array<int, array<string, mixed>>, total: array<string, mixed>}
+     */
+    private static function buildSoftwareSummary(array $licenses): array
+    {
+        $today  = date('Y-m-d');
+        $empty  = static fn(): array => [
+            'licenses'  => 0,
+            'number'    => 0,
+            'unlimited' => false,
+            'assigned'  => 0,
+            'cost'      => 0.0,
+            'next'      => null,
+            self::STATUS_EXPIRED => 0,
+            self::STATUS_SOON    => 0,
+            self::STATUS_OK      => 0,
+            self::STATUS_NODATE  => 0,
+        ];
+        $add = static function (array $line, array $license) use ($today): array {
+            $line['licenses']++;
+            if ($license['number'] < 0) {
+                $line['unlimited'] = true;
+            } else {
+                $line['number'] += $license['number'];
+            }
+            $line['assigned'] += $license['assigned'];
+            $line['cost']     += $license['cost'] ?? 0.0;
+            $line[$license['status']]++;
+            // Next expiry still to come
+            if ($license['expire'] !== null && $license['expire'] >= $today && ($line['next'] === null || $license['expire'] < $line['next'])) {
+                $line['next'] = $license['expire'];
+            }
+
+            return $line;
+        };
+
+        $lines = [];
+        $total = $empty();
+        foreach ($licenses as $license) {
+            $id         = $license['softwares_id'];
+            $lines[$id] ??= ['id' => $id, 'name' => $license['software']] + $empty();
+            $lines[$id] = $add($lines[$id], $license);
+            $total      = $add($total, $license);
+        }
+        $lines = array_values($lines);
+        usort($lines, static fn(array $a, array $b): int => mb_strtolower($a['name']) <=> mb_strtolower($b['name']));
+
+        $format = static function (array $line): array {
+            $line['number_text'] = $line['unlimited'] ? __('Unlimited', 'renewalplan') : (string) $line['number'];
+            $line['cost_text']   = $line['cost'] > 0 ? Html::formatNumber($line['cost']) : '';
+            $line['next_text']   = $line['next'] !== null ? Html::convDate($line['next']) : '';
+            $line['over']        = !$line['unlimited'] && $line['assigned'] > $line['number'];
+
+            return $line;
+        };
+
+        return ['lines' => array_map($format, $lines), 'total' => $format($total)];
+    }
+
+    /**
+     * @param array{q: string, status: string, type: int, software: int} $filters
      */
     public static function showDashboard(array $filters): void
     {
@@ -293,6 +360,9 @@ final class LicenseRenewal extends CommonGLPI
             if ($filters['type'] > 0 && $license['type_id'] !== $filters['type']) {
                 return false;
             }
+            if ($filters['software'] > 0 && $license['softwares_id'] !== $filters['software']) {
+                return false;
+            }
             if ($q !== '') {
                 $text = mb_strtolower($license['software'] . ' ' . $license['name'] . ' ' . $license['serial'] . ' ' . $license['entity']);
 
@@ -313,8 +383,18 @@ final class LicenseRenewal extends CommonGLPI
             ];
         }
 
+        $software_name = '';
+        foreach ($all as $license) {
+            if ($filters['software'] > 0 && $license['softwares_id'] === $filters['software']) {
+                $software_name = $license['software'];
+                break;
+            }
+        }
+
         TemplateRenderer::getInstance()->display('@renewalplan/licenserenewal.html.twig', [
             'filters'        => $filters,
+            'software_name'  => $software_name,
+            'summary'        => self::buildSoftwareSummary($all),
             'rows'           => $rows,
             'total'          => count($all),
             'counters'       => $counters,
