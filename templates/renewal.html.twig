@@ -46,7 +46,7 @@
             <form class="dropdown-menu dropdown-menu-end p-3" style="min-width: 17rem" data-renewalplan-report-columns="{{ filters_url }}"
                   data-error="{{ __('The change could not be saved.', 'renewalplan') }}"
                   data-empty="{{ __('Tick at least one column.', 'renewalplan') }}">
-                <div class="small text-muted mb-2">{{ __('Columns of the list in the PDF and CSV:', 'renewalplan') }}</div>
+                <div class="small text-muted mb-2">{{ __('Columns of the CSV export (and of new reports):', 'renewalplan') }}</div>
                 {% for key, column in report_columns %}
                     <label class="form-check mb-1">
                         <input type="checkbox" class="form-check-input" name="columns[]" value="{{ key }}"
@@ -115,47 +115,20 @@
                     </div>
                 {% else %}
                     <div class="px-3 py-2 small text-muted">
-                        {{ __('No saved report yet: choose a saved filter, the columns and the paper, and print it with one click.', 'renewalplan') }}
+                        {% if can_manage_reports %}
+                            {{ __('No saved report yet: choose a saved filter, the columns and the paper, and print it with one click.', 'renewalplan') }}
+                        {% else %}
+                            {{ __('No saved report yet. Super-admins create them.', 'renewalplan') }}
+                        {% endif %}
                     </div>
                 {% endfor %}
-                <div class="px-3 py-2">
-                    <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#renewalplan-report-modal">
-                        <i class="ti ti-plus me-1"></i>{{ __('New report', 'renewalplan') }}
-                    </button>
-                </div>
-            </div>
-        </div>
-        {# Print: the list and/or summaries in one PDF #}
-        <div class="dropdown">
-            <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown"
-                    data-bs-auto-close="outside" aria-expanded="false">
-                <i class="ti ti-file-type-pdf"></i>
-                <span>{{ __('Print (PDF)', 'renewalplan') }}</span>
-            </button>
-            <div class="dropdown-menu dropdown-menu-end p-3" style="min-width: 19rem" data-renewalplan-print
-                 data-error="{{ __('Tick at least one summary to print.', 'renewalplan') }}">
-                <div data-renewalplan-print-tab="list">
-                    <div class="fw-bold">{{ pdf_reports.list }}</div>
-                    <div class="small text-muted">{{ __('With the filters and order of the list.', 'renewalplan') }}</div>
-                </div>
-                <div data-renewalplan-print-tab="summaries" hidden>
-                    <div class="small text-muted mb-2">{{ __('Summaries to print in one PDF:', 'renewalplan') }}</div>
-                    {% for report, title in pdf_reports|filter((title, report) => report != 'list') %}
-                        <label class="form-check mb-1">
-                            <input type="checkbox" class="form-check-input" value="{{ report }}" data-renewalplan-report checked>
-                            <span class="form-check-label">{{ title }}</span>
-                        </label>
-                    {% endfor %}
-                </div>
-                <div class="small text-muted mt-2 mb-1">{{ __('Paper:', 'renewalplan') }}</div>
-                <div class="d-grid gap-1">
-                    {% for option in pdf_options %}
-                        <a class="btn btn-sm btn-outline-primary text-start" target="_blank" rel="noopener" data-renewalplan-print-pdf
-                           href="{{ base_url }}?{{ filters|merge({'export': 'pdf', 'format': option.format, 'orientation': option.orientation})|url_encode }}">
-                            <i class="{{ option.icon }} me-2"></i>{{ option.label }}
-                        </a>
-                    {% endfor %}
-                </div>
+                {% if can_manage_reports %}
+                    <div class="px-3 py-2">
+                        <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#renewalplan-report-modal">
+                            <i class="ti ti-plus me-1"></i>{{ __('New report', 'renewalplan') }}
+                        </button>
+                    </div>
+                {% endif %}
             </div>
         </div>
         {% if can_config %}
@@ -632,7 +605,8 @@
         </div>
     </div>
 
-    {# Report configurator (new or edited saved report) #}
+    {# Report configurator (new or edited saved report), super-admins only #}
+    {% if can_manage_reports %}
     <div class="modal fade" id="renewalplan-report-modal" tabindex="-1" aria-labelledby="renewalplan-report-modal-title" aria-hidden="true">
         <div class="modal-dialog modal-dialog-scrollable">
             <form class="modal-content" data-renewalplan-report-form="{{ reports_url }}"
@@ -690,4 +664,5 @@
             </form>
         </div>
     </div>
+    {% endif %}
 </div>

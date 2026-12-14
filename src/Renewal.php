@@ -931,7 +931,7 @@ final class Renewal extends CommonGLPI
             'page'             => $data['page'],
             'page_sizes'       => self::PAGE_SIZES,
             'pdf_options'      => self::getPdfOptions(),
-            'pdf_reports'      => self::getPdfReportTitles(),
+            'can_manage_reports' => SavedReport::canManage(),
             'sort_links'       => self::getSortLinks($filters['sort']),
             'sort_options'     => self::getSortLabels(),
             'sort_levels'      => self::getSortLevelsForForm($filters['sort']),
@@ -1533,191 +1533,25 @@ final class Renewal extends CommonGLPI
     }
 
     /**
-     * PDF parts with boxes of the "Summaries" tab: the area x type matrix,
-     * the park by type and the park by area (with only the ticked lines and
-     * their "selection" sum, if any), laid out as on screen. Whole park, like
-     * the tab: the list filters do not apply.
-     *
-     * @param array<int, string>             $reports boxes to print ('matrix', 'type', 'area')
-     * @param array<string, array<int, int>> $picks   ticked lines per box: ['type' => [...], 'area' => [...]] (-1 = without)
-     *
-     * @return array{0: string, 1: int} HTML and number of computers of the park
-     */
-    private static function getSummaryPdfSections(array $reports, array $picks): array
-    {
-        $data    = self::getSummaryData();
-        $th   = static fn(string $text, string $extra = ''): string => '<th' . $extra . '>' . htmlescape($text) . '</th>';
-        $td   = static fn(string $text, string $extra = ''): string => '<td' . $extra . '>' . htmlescape($text) . '</td>';
-        $head = ' style="background-color:#dee2e6;font-weight:bold;"';
-
-        $colors = ['expired' => '#d63939', 'soon' => '#f59f00', 'renew' => '#206bc4', 'muted' => '#667382', 'dark' => '#1d273b'];
-        $color  = static fn(string $text, string $key, bool $bold = false): string => '<span style="color:' . $colors[$key] . ';'
-            . ($bold ? 'font-weight:bold;' : '') . '">' . htmlescape($text) . '</span>';
-        $labels = self::getStatusLabels();
-        $marked = static fn(string $text): string => '<span style="background-color:' . self::RENEW_HIGHLIGHT . ';font-weight:bold;">'
-            . htmlescape($text) . '</span>';
-        $legend = '<p>' . $color($labels[self::STATUS_EXPIRED], 'expired', true) . ' · '
-            . $color($labels[self::STATUS_SOON], 'soon', true) . ' · ' . $marked(__('To renew', 'renewalplan')) . '</p>';
-
-        $matrix_html = static function () use ($data, $th, $td, $head, $color, $marked, $legend): string {
-            // As on screen: total of each cell, expired (red) and expiring soon (orange) below
-            $matrix = $data['matrix'];
-            $html   = $legend . '<table border="1" cellpadding="3" align="center"><thead><tr' . $head . '>'
-                . $th(Area::getTypeName(1) . ' \\ ' . ComputerType::getTypeName(1), ' align="left"');
-            foreach ($matrix['types'] as $type) {
-                $html .= $th($type['name']);
-            }
-            $html .= $th(__('Total', 'renewalplan')) . '</tr></thead><tbody>';
-            foreach ($matrix['areas'] as $area) {
-                $html .= '<tr>' . $th($area['name'], ' align="left"');
-                foreach ($matrix['types'] as $type) {
-                    $cell = $matrix['cells'][$area['id']][$type['id']] ?? null;
-                    if ($cell === null) {
-                        $html .= '<td>' . $color('·', 'muted') . '</td>';
-                        continue;
-                    }
-                    $detail = array_filter([
-                        $cell['expired'] ? $color((string) $cell['expired'], 'expired', true) : '',
-                        $cell['soon'] ? $color((string) $cell['soon'], 'soon', true) : '',
-                        $cell['renew'] ? $marked((string) $cell['renew']) : '',
-                    ]);
-                    $html .= '<td><b>' . $cell['total'] . '</b>' . ($detail !== [] ? '<br>' . implode(' ', $detail) : '') . '</td>';
-                }
-                $html .= $td((string) $matrix['area_totals'][$area['id']], ' style="font-weight:bold;"') . '</tr>';
-            }
-            $html .= '<tr style="font-weight:bold;">' . $th(__('Total', 'renewalplan'), ' align="left"');
-            foreach ($matrix['types'] as $type) {
-                $html .= $td((string) $matrix['type_totals'][$type['id']]);
-            }
-            $html .= $td((string) $matrix['total']) . '</tr></tbody></table>';
-
-            return $html;
-        };
-
-        $park_html = static function (bool $is_type, array $picks) use ($data, $th, $head, $color, $labels): string {
-            // Park by type / by area, as on screen. With ticked lines: only those
-            // lines and their "Selection" sum; otherwise every line and the total.
-            $summary = self::addPercentages($is_type ? $data['type_summary'] : $data['area_summary'], $picks);
-            $lines   = $summary['lines'];
-            $footer  = [__('Total', 'renewalplan'), $summary['total']];
-            if ($summary['selection'] !== null) {
-                $lines  = array_values(array_filter(
-                    $lines,
-                    static fn(array $line): bool => in_array($line['id'] === 0 ? -1 : $line['id'], $picks, true),
-                ));
-                $footer = [__('Selection', 'renewalplan'), $summary['selection']];
-            }
-            $months = (int) Config::getValues()['warning_months'];
-
-            $html  = '';
-            $right = ' align="right"';
-            $html .= '<table border="1" cellpadding="3"><thead><tr' . $head . '>'
-                . $th($is_type ? ComputerType::getTypeName(1) : Area::getTypeName(1), ' width="28%"')
-                . $th(__('Park', 'renewalplan'), ' width="9%"' . $right)
-                . $th($labels[self::STATUS_EXPIRED], ' width="11%"' . $right) . $th('%', ' width="9%"' . $right)
-                . '<th width="15%"' . $right . '>' . htmlescape($labels[self::STATUS_SOON])
-                . ' <span style="font-weight:normal;">(' . htmlescape(sprintf(_n('%d month', '%d months', $months, 'renewalplan'), $months)) . ')</span></th>'
-                . $th('%', ' width="9%"' . $right)
-                . $th(__('To renew', 'renewalplan'), ' width="10%"' . $right) . $th('%', ' width="9%"' . $right)
-                . '</tr></thead><tbody>';
-            $line_html = static function (string $name, array $line, string $style = '') use ($color, $right): string {
-                $cell = static fn(string $html, string $width, string $bg = ''): string => '<td width="' . $width . '"' . $right
-                    . ($bg !== '' ? ' style="background-color:' . $bg . ';"' : '') . '>' . $html . '</td>';
-                $renew_bg = $line['renew'] > 0 ? self::RENEW_HIGHLIGHT : '';
-
-                return '<tr' . $style . '><td width="28%">' . htmlescape($name) . '</td>'
-                    . $cell('<b>' . $line['total'] . '</b>', '9%')
-                    . $cell($color((string) $line['expired'], 'expired'), '11%') . $cell($color($line['expired_pct'], 'expired'), '9%')
-                    . $cell($color((string) $line['soon'], 'soon'), '15%') . $cell($color($line['soon_pct'], 'soon'), '9%')
-                    . $cell($color((string) $line['renew'], 'renew'), '10%', $renew_bg) . $cell($color($line['renew_pct'], 'renew'), '9%', $renew_bg)
-                    . '</tr>';
-            };
-            foreach ($lines as $line) {
-                $html .= $line_html($line['name'], $line);
-            }
-            $html .= $line_html(
-                $footer[0],
-                $footer[1],
-                $summary['selection'] !== null ? ' style="background-color:#dbe7f7;font-weight:bold;"' : ' style="font-weight:bold;"',
-            );
-            $html .= '</tbody></table>';
-
-            return $html;
-        };
-
-        $titles = self::getPdfReportTitles();
-        $total  = $data['matrix']['total'];
-        $note   = '<p style="color:#667382;">' . htmlescape(
-            sprintf(_n('%d computer', '%d computers', $total, 'renewalplan'), $total)
-            . ' — ' . __('Whole park: the filters of the list do not apply here.', 'renewalplan'),
-        ) . '</p>';
-
-        $html = '';
-        foreach ($reports as $report) {
-            $html .= '<h3>' . htmlescape($titles[$report]) . '</h3>' . $note;
-            $html .= match ($report) {
-                'matrix' => $matrix_html(),
-                'type'   => $park_html(true, $picks['type'] ?? []),
-                'area'   => $park_html(false, $picks['area'] ?? []),
-            };
-            $html .= '<br>';
-        }
-
-        return [$html, $total];
-    }
-
-    /**
-     * Parts that can be printed in the PDF, in their order.
-     *
-     * @return array<string, string>
-     */
-    public static function getPdfReportTitles(): array
-    {
-        return [
-            'list'   => __('List of computers', 'renewalplan'),
-            'matrix' => __('Summary by area and type', 'renewalplan'),
-            'type'   => __('Park by computer type', 'renewalplan'),
-            'area'   => __('Park by area of use', 'renewalplan'),
-        ];
-    }
-
-    /**
-     * PDF of the open tab: the list of computers (with the list filters), or
-     * the chosen boxes of the "Summaries" tab together (whole park; ticked
-     * lines only, if any) in this order: matrix, park by type, park by area.
+     * PDF of a saved report: the list with the filters of its saved filter,
+     * its columns and its name as title.
      *
      * @param array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, page: int, limit: int} $filters
-     * @param array<int, string>             $reports parts to print (keys of getPdfReportTitles()); 'list' prints only the list
-     * @param array<string, array<int, int>> $picks   ticked lines of the park boxes: ['type' => [...], 'area' => [...]] (-1 = without)
-     * @param array<string, mixed>|null      $saved   saved report printed (SavedReport::getReport()): its name and columns
+     * @param array{name: string, columns: array<int, string>, format: string, orientation: string} $saved saved report (SavedReport::getReport())
      */
-    public static function getPdfResponse(array $filters, array $reports, string $orientation, string $format, array $picks, ?array $saved = null): Response
+    public static function getPdfResponse(array $filters, array $saved): Response
     {
-        $titles  = self::getPdfReportTitles();
-        $reports = array_values(array_intersect(array_keys($titles), $reports));
-        $printed = '<p>' . htmlescape(sprintf(__('Printed on %s', 'renewalplan'), Html::convDateTime(date('Y-m-d H:i:s')))) . '</p>';
+        [$html, $count] = self::getListPdfSection($filters, $saved['columns']);
+        $printed        = '<p>' . htmlescape(sprintf(__('Printed on %s', 'renewalplan'), Html::convDateTime(date('Y-m-d H:i:s')))) . '</p>';
 
-        if ($reports === [] || in_array('list', $reports, true)) {
-            [$html, $count] = self::getListPdfSection($filters, $saved['columns'] ?? null);
-
-            // Saved report, or saved filter being printed: its name alone as
-            // title, and in the file name
-            $name = $saved['name'] ?? self::getActiveSavedFilterName($filters);
-
-            return self::makePdfResponse(
-                $printed . $html,
-                $name ?? __('Computer renewal plan', 'renewalplan'),
-                self::getFileSlug($name),
-                $orientation,
-                $format,
-                $count,
-            );
-        }
-
-        [$html, $count] = self::getSummaryPdfSections($reports, $picks);
-        $title          = count($reports) === 1 ? $titles[$reports[0]] : __('Renewal plan summaries', 'renewalplan');
-
-        return self::makePdfResponse($printed . $html, $title, 'renewal-summaries', $orientation, $format, $count);
+        return self::makePdfResponse(
+            $printed . $html,
+            $saved['name'],
+            self::getFileSlug($saved['name']),
+            $saved['orientation'],
+            $saved['format'],
+            $count,
+        );
     }
 
     /**

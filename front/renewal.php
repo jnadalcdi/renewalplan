@@ -49,7 +49,7 @@ if ($params === []) {
 
 $filters = Renewal::getFilters(Renewal::applyRememberedPageSize($params));
 
-// Saved report: the filters of its saved filter (or every computer), its
+// Printing (PDF) only through saved reports. Saved report: the filters of its saved filter (or every computer), its
 // columns and paper, its name as title
 if (in_array($_GET['export'] ?? '', ['pdf', 'csv'], true) && isset($_GET['savedreport'])) {
     $report = SavedReport::getReport(is_scalar($_GET['savedreport']) ? (int) $_GET['savedreport'] : 0);
@@ -60,28 +60,11 @@ if (in_array($_GET['export'] ?? '', ['pdf', 'csv'], true) && isset($_GET['savedr
 
     return $_GET['export'] === 'csv'
         ? Renewal::getCsvResponse($report_filters, $report)
-        : Renewal::getPdfResponse($report_filters, ['list'], $report['orientation'], $report['format'], [], $report);
+        : Renewal::getPdfResponse($report_filters, $report);
 }
 
 if (($_GET['export'] ?? '') === 'csv') {
     return Renewal::getCsvResponse($filters);
-}
-
-if (($_GET['export'] ?? '') === 'pdf') {
-    // One PDF with the chosen parts: reports[] = list, matrix, type, area;
-    // pick_type[] / pick_area[] = lines ticked in the park boxes (-1 = without)
-    $ids = static fn(string $key): array => array_values(array_filter(
-        array_map('intval', array_filter((array) ($_GET[$key] ?? []), 'is_scalar')),
-        static fn(int $id): bool => $id > 0 || $id === -1,
-    ));
-
-    return Renewal::getPdfResponse(
-        $filters,
-        array_values(array_filter((array) ($_GET['reports'] ?? []), 'is_string')),
-        is_string($_GET['orientation'] ?? null) ? $_GET['orientation'] : 'L',
-        is_string($_GET['format'] ?? null) ? $_GET['format'] : 'A4',
-        ['type' => $ids('pick_type'), 'area' => $ids('pick_area')],
-    );
 }
 
 Html::header(Renewal::getTypeName(), '', 'assets', Renewal::class);

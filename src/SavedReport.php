@@ -53,11 +53,12 @@ final class SavedReport extends CommonDBTM
     }
 
     /**
-     * Whether the current user may change or delete a saved report.
+     * Whether the current user may create, change or delete saved reports:
+     * only super-admins (GLPI setup right). Everyone may print them.
      */
-    private static function canManage(int $users_id): bool
+    public static function canManage(): bool
     {
-        return $users_id === (int) Session::getLoginUserID() || Session::haveRight('config', UPDATE);
+        return Session::haveRight('config', UPDATE);
     }
 
     /**
@@ -130,7 +131,7 @@ final class SavedReport extends CommonDBTM
             'columns'         => self::cleanColumns(is_array($columns) ? $columns : []),
             'format'          => in_array($row['format'], Renewal::PDF_FORMATS, true) ? (string) $row['format'] : 'A4',
             'orientation'     => in_array($row['orientation'], Renewal::PDF_ORIENTATIONS, true) ? (string) $row['orientation'] : 'L',
-            'can_manage'      => self::canManage((int) $row['users_id']),
+            'can_manage'      => self::canManage(),
             'author'          => (int) $row['users_id'] > 0 ? User::getFriendlyNameById((int) $row['users_id']) : '',
         ];
     }
@@ -145,6 +146,9 @@ final class SavedReport extends CommonDBTM
     public static function saveReport(int $id, string $name, int $savedfilters_id, array $columns, string $format, string $orientation): ?string
     {
         $failed = __('The change could not be saved.', 'renewalplan');
+        if (!self::canManage()) {
+            return __('Only super-admins can create or change saved reports.', 'renewalplan');
+        }
         $name   = trim($name);
         if ($name === '' || mb_strlen($name) > self::NAME_MAX_LENGTH) {
             return sprintf(__('The name is required and cannot exceed %d characters.', 'renewalplan'), self::NAME_MAX_LENGTH);
@@ -172,8 +176,8 @@ final class SavedReport extends CommonDBTM
 
         $report = new self();
         if ($id > 0) {
-            if (!$report->getFromDB($id) || !self::canManage((int) $report->fields['users_id'])) {
-                return __('You are not allowed to change this saved report.', 'renewalplan');
+            if (!$report->getFromDB($id)) {
+                return $failed;
             }
 
             return $report->update(['id' => $id] + $input) ? null : $failed;
@@ -186,7 +190,7 @@ final class SavedReport extends CommonDBTM
     {
         $report = new self();
 
-        return $id > 0 && $report->getFromDB($id) && self::canManage((int) $report->fields['users_id'])
+        return self::canManage() && $id > 0 && $report->getFromDB($id)
             && $report->delete(['id' => $id], true);
     }
 

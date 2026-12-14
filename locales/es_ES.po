@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: renewalplan 0.18.0\n"
+"Project-Id-Version: renewalplan 0.19.0\n"
 "Language: es_ES\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -563,3 +563,12 @@ msgstr "No tienes permiso para cambiar este informe guardado."
 
 msgid "Delete the saved report \"%s\"?"
 msgstr "¿Borrar el informe guardado «%s»?"
+
+msgid "Only super-admins can create or change saved reports."
+msgstr "Solo el superadministrador puede crear o cambiar informes guardados."
+
+msgid "No saved report yet. Super-admins create them."
+msgstr "Aún no hay informes guardados. Los crea el superadministrador."
+
+msgid "Columns of the CSV export (and of new reports):"
+msgstr "Columnas de la exportación CSV (y de los informes nuevos):"
