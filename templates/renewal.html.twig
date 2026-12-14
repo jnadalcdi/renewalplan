@@ -382,6 +382,37 @@
                 <i class="ti ti-info-circle me-1"></i>
                 {{ __('Whole park: the filters of the list do not apply here.', 'renewalplan') }}
             </p>
+
+            {# Print several summaries together in one PDF #}
+            <div class="card card-body py-2 mb-3 d-flex flex-row flex-wrap align-items-center gap-3" data-renewalplan-summaries-print>
+                <span class="fw-bold"><i class="ti ti-printer me-1"></i>{{ __('Print summaries:', 'renewalplan') }}</span>
+                {% for report, label in {
+                    'matrix': __('Summary by area and type', 'renewalplan'),
+                    'type': __('Park by computer type', 'renewalplan'),
+                    'area': __('Park by area of use', 'renewalplan'),
+                } %}
+                    <label class="form-check form-check-inline mb-0">
+                        <input type="checkbox" class="form-check-input" value="{{ report }}" checked data-renewalplan-report>
+                        <span class="form-check-label">{{ label }}</span>
+                    </label>
+                {% endfor %}
+                <div class="dropdown ms-auto">
+                    <button type="button" class="btn btn-sm btn-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="ti ti-file-type-pdf me-1"></i>PDF
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        {% for option in pdf_options %}
+                            <li>
+                                <a class="dropdown-item" target="_blank" rel="noopener" data-renewalplan-summaries-pdf
+                                   data-error="{{ __('Tick at least one summary to print.', 'renewalplan') }}"
+                                   href="{{ base_url }}?{{ {'export': 'pdf', 'report': 'summaries', 'format': option.format, 'orientation': option.orientation}|url_encode }}">
+                                    <i class="{{ option.icon }} me-2"></i>{{ option.label }}
+                                </a>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
             {# Summary: computers per area of use (rows) and computer type (columns) #}
             {% if matrix.total > 0 %}
                 <div class="card mb-3">
@@ -394,7 +425,6 @@
                             <span class="badge bg-danger text-danger-fg">{{ status_labels['expired'] }}</span>
                             <span class="badge bg-warning text-warning-fg">{{ status_labels['soon'] }}</span>
                             {{ __('Click a number to filter the list.', 'renewalplan') }}
-                            {{ include('@renewalplan/pdf_menu.html.twig', {report: 'matrix'}) }}
                         </div>
                     </div>
                     <div class="table-responsive">

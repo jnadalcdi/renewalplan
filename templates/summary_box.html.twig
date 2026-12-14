@@ -20,11 +20,8 @@
                 <i class="{{ icon }} me-1"></i>
                 {{ title }}
             </h3>
-            <div class="card-actions d-flex align-items-center gap-2">
-                <span class="small text-muted">
-                    {{ __('Tick lines to add them up. Percentages are of the park of each line.', 'renewalplan') }}
-                </span>
-                {{ include('@renewalplan/pdf_menu.html.twig', {report: group}) }}
+            <div class="card-actions small text-muted">
+                {{ __('Tick lines to add them up. Percentages are of the park of each line.', 'renewalplan') }}
             </div>
         </div>
         <div class="table-responsive">

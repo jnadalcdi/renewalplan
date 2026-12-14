@@ -52,18 +52,19 @@ if (($_GET['export'] ?? '') === 'csv') {
     return Renewal::getCsvResponse($filters);
 }
 
-if (($_GET['export'] ?? '') === 'pdf' && in_array($_GET['report'] ?? '', Renewal::PDF_REPORTS, true)) {
-    // One box of the "Summaries" tab; pick[] = lines ticked in the box
-    $picks = array_values(array_filter(
-        array_map('intval', array_filter((array) ($_GET['pick'] ?? []), 'is_scalar')),
+if (($_GET['export'] ?? '') === 'pdf' && ($_GET['report'] ?? '') === 'summaries') {
+    // Boxes of the "Summaries" tab in one PDF: reports[] = boxes,
+    // pick_type[] / pick_area[] = lines ticked in the park boxes (-1 = without)
+    $ids = static fn(string $key): array => array_values(array_filter(
+        array_map('intval', array_filter((array) ($_GET[$key] ?? []), 'is_scalar')),
         static fn(int $id): bool => $id > 0 || $id === -1,
     ));
 
     return Renewal::getSummaryPdfResponse(
-        $_GET['report'],
+        array_values(array_filter((array) ($_GET['reports'] ?? []), 'is_string')),
         is_string($_GET['orientation'] ?? null) ? $_GET['orientation'] : 'P',
         is_string($_GET['format'] ?? null) ? $_GET['format'] : 'A4',
-        $picks,
+        ['type' => $ids('pick_type'), 'area' => $ids('pick_area')],
     );
 }
 
