@@ -159,14 +159,14 @@
                             <li>
                                 <button type="button" class="dropdown-item" data-renewalplan-filter-action="update" data-id="{{ saved.id }}"
                                         {% if saved.active %}disabled{% endif %}
-                                        data-confirm="{{ __('Replace the filters saved in "%s" by the current filters and sort?', 'renewalplan')|format(saved.name) }}">
+                                        data-confirm="{{ __('Replace the filters saved in %s by the current filters and sort?', 'renewalplan')|format(saved.name) }}">
                                     <i class="ti ti-refresh me-2"></i>{{ __('Update with the current filters', 'renewalplan') }}
                                 </button>
                             </li>
                             <li>
                                 <button type="button" class="dropdown-item" data-renewalplan-filter-action="rename" data-id="{{ saved.id }}"
                                         data-name="{{ saved.name }}" data-prompt="{{ __('New name of the filter:', 'renewalplan') }}">
-                                    <i class="ti ti-pencil me-2"></i>{{ __('Rename') }}
+                                    <i class="ti ti-pencil me-2"></i>{{ __('Rename', 'renewalplan') }}
                                 </button>
                             </li>
                             <li>
