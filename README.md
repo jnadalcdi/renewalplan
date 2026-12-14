@@ -13,6 +13,7 @@
   - 🟢 **Al día**.
   - ⚪ **Faltan datos**: sin fecha de compra o sin área asignada.
   Incluye filtros (varias áreas y tipos a la vez) y una matriz de equipos por área y tipo para ver de un vistazo dónde se concentran las sustituciones.
+- **Parque por tipo de ordenador**: cuántos equipos hay de cada tipo, cuántos están caducados, cuántos caducan pronto y cuántos están marcados para renovar, con su porcentaje. Se pueden marcar varios tipos (por ejemplo, torres y portátiles) para ver la suma y sus porcentajes.
 - **Edición directa en la tabla** del área de uso, tipo, ubicación, usuario y fecha de compra. La tabla se abre en modo lectura; el botón *Editar tabla* activa la edición. Cada cambio se guarda al momento y la fila recalcula su fecha de renovación y su color.
 - **Marca "Renovar"** (en modo edición): una casilla por equipo para elegir cuáles se van a renovar (por ejemplo, de entre los caducados), con filtro "Solo a renovar" para verlos, imprimirlos o exportarlos, y un botón para quitar todas las marcas al terminar.
 - **Exportación** de la lista filtrada a CSV (Excel) y a **PDF para imprimir**, en A4 o A3, vertical o apaisado.

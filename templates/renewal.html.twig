@@ -183,6 +183,88 @@
         </div>
     {% endif %}
 
+    {# Park per computer type: tick types to add them up (e.g. towers + laptops) #}
+    {% if type_summary.types is not empty %}
+        <div class="card mb-3" data-renewalplan-type-summary data-renewalplan-decimal="{{ decimal_sep }}">
+            <div class="card-header">
+                <h3 class="card-title">
+                    <i class="ti ti-chart-pie me-1"></i>
+                    {{ __('Park by computer type', 'renewalplan') }}
+                </h3>
+                <div class="card-actions small text-muted">
+                    {{ __('Tick types to add them up. Percentages are of the park of each line.', 'renewalplan') }}
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm table-vcenter card-table mb-0 text-end">
+                    <thead>
+                        <tr>
+                            <th class="w-1"></th>
+                            <th class="text-start">{{ type_label }}</th>
+                            <th>{{ __('Park', 'renewalplan') }}</th>
+                            <th>{{ status_labels['expired'] }}</th>
+                            <th>%</th>
+                            <th>{{ status_labels['soon'] }} <small class="fw-normal">({{ _n('%d month', '%d months', warning_months, 'renewalplan')|format(warning_months) }})</small></th>
+                            <th>%</th>
+                            <th>{{ __('To renew', 'renewalplan') }}</th>
+                            <th>%</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for type in type_summary.types %}
+                            <tr data-renewalplan-type="{{ type.id ?: type_none }}"
+                                data-total="{{ type.total }}" data-expired="{{ type.expired }}"
+                                data-soon="{{ type.soon }}" data-renew="{{ type.renew }}">
+                                <td>
+                                    <input type="checkbox" class="form-check-input m-0" data-renewalplan-type-pick
+                                           aria-label="{{ type.name }}">
+                                </td>
+                                <td class="text-start {{ type.id ? '' : 'text-muted' }}">
+                                    <a class="text-reset" href="{{ base_url }}?{{ filters|merge({'type': [type.id ?: type_none], 'page': 1})|url_encode }}">{{ type.name }}</a>
+                                </td>
+                                <td class="fw-bold">{{ type.total }}</td>
+                                <td class="text-danger">{{ type.expired }}</td>
+                                <td class="text-danger">{{ type.expired_pct }}</td>
+                                <td class="text-warning">{{ type.soon }}</td>
+                                <td class="text-warning">{{ type.soon_pct }}</td>
+                                <td class="text-primary">{{ type.renew }}</td>
+                                <td class="text-primary">{{ type.renew_pct }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr class="bg-primary-lt fw-bold d-none" data-renewalplan-type-selection>
+                            <td><i class="ti ti-sum"></i></td>
+                            <td class="text-start">
+                                {{ __('Selection', 'renewalplan') }}
+                                <a href="#" class="ms-2 fw-normal small" data-renewalplan-type-show
+                                   data-base-url="{{ base_url }}">{{ __('Show in the list', 'renewalplan') }}</a>
+                            </td>
+                            <td data-sum="total"></td>
+                            <td class="text-danger" data-sum="expired"></td>
+                            <td class="text-danger" data-pct="expired"></td>
+                            <td class="text-warning" data-sum="soon"></td>
+                            <td class="text-warning" data-pct="soon"></td>
+                            <td class="text-primary" data-sum="renew"></td>
+                            <td class="text-primary" data-pct="renew"></td>
+                        </tr>
+                        <tr class="fw-bold">
+                            <td></td>
+                            <td class="text-start">{{ __('Total', 'renewalplan') }}</td>
+                            <td>{{ type_summary.total.total }}</td>
+                            <td class="text-danger">{{ type_summary.total.expired }}</td>
+                            <td class="text-danger">{{ type_summary.total.expired_pct }}</td>
+                            <td class="text-warning">{{ type_summary.total.soon }}</td>
+                            <td class="text-warning">{{ type_summary.total.soon_pct }}</td>
+                            <td class="text-primary">{{ type_summary.total.renew }}</td>
+                            <td class="text-primary">{{ type_summary.total.renew_pct }}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    {% endif %}
+
     {# Filters #}
     <form method="get" action="{{ base_url }}" class="card mb-3">
         <div class="card-body">

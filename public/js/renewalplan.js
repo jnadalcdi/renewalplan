@@ -165,6 +165,76 @@ document.addEventListener('change', (event) => {
     });
 })();
 
+// Park by computer type: add up the ticked types (remembered in the browser)
+$(() => {
+    const box = document.querySelector('[data-renewalplan-type-summary]');
+    if (!box) {
+        return;
+    }
+    const storageKey = 'renewalplan.typeSummary';
+    const decimal    = box.dataset.renewalplanDecimal || ',';
+    const rows       = [...box.querySelectorAll('tr[data-renewalplan-type]')];
+    const selection  = box.querySelector('[data-renewalplan-type-selection]');
+    const pct = (part, whole) => (whole > 0 ? `${(part * 100 / whole).toFixed(1).replace('.', decimal)} %` : '—');
+
+    const update = () => {
+        const picked = rows.filter((row) => row.querySelector('[data-renewalplan-type-pick]').checked);
+        const sums   = {total: 0, expired: 0, soon: 0, renew: 0};
+        picked.forEach((row) => {
+            Object.keys(sums).forEach((key) => {
+                sums[key] += parseInt(row.dataset[key], 10) || 0;
+            });
+        });
+        Object.keys(sums).forEach((key) => {
+            const cell = selection.querySelector(`[data-sum="${key}"]`);
+            if (cell) {
+                cell.textContent = sums[key];
+            }
+        });
+        ['expired', 'soon', 'renew'].forEach((key) => {
+            selection.querySelector(`[data-pct="${key}"]`).textContent = pct(sums[key], sums.total);
+        });
+        selection.classList.toggle('d-none', picked.length === 0);
+        try {
+            localStorage.setItem(storageKey, JSON.stringify(picked.map((row) => row.dataset.renewalplanType)));
+        } catch (e) {
+            // storage unavailable: selection is simply not remembered
+        }
+    };
+
+    let saved = [];
+    try {
+        saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
+    } catch (e) {
+        saved = [];
+    }
+    rows.forEach((row) => {
+        row.querySelector('[data-renewalplan-type-pick]').checked = saved.includes(row.dataset.renewalplanType);
+    });
+    update();
+
+    box.addEventListener('change', (event) => {
+        if (event.target.matches('[data-renewalplan-type-pick]')) {
+            update();
+        }
+    });
+
+    // Filter the list by the ticked types
+    box.addEventListener('click', (event) => {
+        const link = event.target.closest('[data-renewalplan-type-show]');
+        if (!link) {
+            return;
+        }
+        event.preventDefault();
+        const params = new URLSearchParams(window.location.search);
+        [...params.keys()].filter((key) => key === 'type' || key.startsWith('type[')).forEach((key) => params.delete(key));
+        rows.filter((row) => row.querySelector('[data-renewalplan-type-pick]').checked)
+            .forEach((row) => params.append('type[]', row.dataset.renewalplanType));
+        params.set('page', '1');
+        window.location.href = `${link.dataset.baseUrl}?${params.toString()}`;
+    });
+});
+
 // Renewal plan filters: several areas / types, with GLPI's select2 when available
 $(() => {
     if (typeof $.fn.select2 !== 'function') {

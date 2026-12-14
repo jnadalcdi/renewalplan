@@ -311,6 +311,13 @@ final class Renewal extends CommonGLPI
         // so it always shows the whole picture (e.g. towers vs laptops per area).
         $matrix = self::buildMatrix($rows);
 
+        // Park per computer type: same scope as the matrix plus the area filter,
+        // so the box can sum several types (e.g. towers + laptops).
+        $type_summary = self::buildTypeSummary(array_values(array_filter(
+            $rows,
+            static fn(array $row): bool => self::matchesId($row['area_id'], $filters['area']),
+        )));
+
         $rows = array_values(array_filter(
             $rows,
             static fn(array $row): bool => self::matchesId($row['area_id'], $filters['area'])
@@ -364,6 +371,7 @@ final class Renewal extends CommonGLPI
             'counters' => $counters,
             'years'    => array_values($years),
             'matrix'   => $matrix,
+            'type_summary' => $type_summary,
         ];
     }
 
@@ -375,6 +383,71 @@ final class Renewal extends CommonGLPI
     private static function matchesId(int $id, array $filter): bool
     {
         return $filter === [] || in_array($id === 0 ? -1 : $id, $filter, true);
+    }
+
+    /**
+     * Percentages of the park of each type (formatted with the user's number format),
+     * plus a "total" line.
+     *
+     * @param array<int, array{id: int, name: string, total: int, expired: int, soon: int, renew: int}> $types
+     *
+     * @return array{types: array<int, array<string, mixed>>, total: array<string, mixed>}
+     */
+    private static function addPercentages(array $types): array
+    {
+        $pct = static fn(int $part, int $whole): string => $whole > 0
+            ? Html::formatNumber($part * 100 / $whole, false, 1) . ' %'
+            : '—';
+        $with_pct = static function (array $line) use ($pct): array {
+            foreach (['expired', 'soon', 'renew'] as $key) {
+                $line[$key . '_pct'] = $pct($line[$key], $line['total']);
+            }
+
+            return $line;
+        };
+
+        $total = ['total' => 0, 'expired' => 0, 'soon' => 0, 'renew' => 0];
+        foreach ($types as $type) {
+            foreach ($total as $key => $value) {
+                $total[$key] = $value + $type[$key];
+            }
+        }
+
+        return [
+            'types' => array_map($with_pct, $types),
+            'total' => $with_pct($total),
+        ];
+    }
+
+    /**
+     * Computers per type: park, expired, expiring soon and chosen to renew.
+     *
+     * @param array<int, array<string, mixed>> $rows
+     *
+     * @return array<int, array{id: int, name: string, total: int, expired: int, soon: int, renew: int}>
+     */
+    private static function buildTypeSummary(array $rows): array
+    {
+        $types = [];
+        foreach ($rows as $row) {
+            $id = $row['type_id'];
+            $types[$id] ??= ['id' => $id, 'name' => $row['type'], 'total' => 0, 'expired' => 0, 'soon' => 0, 'renew' => 0];
+            $types[$id]['total']++;
+            if ($row['status'] === self::STATUS_EXPIRED) {
+                $types[$id]['expired']++;
+            } elseif ($row['status'] === self::STATUS_SOON) {
+                $types[$id]['soon']++;
+            }
+            if ($row['review']) {
+                $types[$id]['renew']++;
+            }
+        }
+
+        // Sorted by name, "without type" (id 0) last
+        $types = array_values($types);
+        usort($types, static fn(array $x, array $y): int => [$x['id'] === 0, $x['name']] <=> [$y['id'] === 0, $y['name']]);
+
+        return $types;
     }
 
     /**
@@ -661,6 +734,8 @@ final class Renewal extends CommonGLPI
             'renew_count'      => $data['renew_count'],
             'years'            => $data['years'],
             'matrix'           => $data['matrix'],
+            'type_summary'     => self::addPercentages($data['type_summary']),
+            'decimal_sep'      => substr(Html::formatNumber(0.5, false, 1), 1, 1),
             'area_none'        => self::AREA_NONE,
             'type_none'        => self::TYPE_NONE,
             'location_select'  => Location::dropdown([
