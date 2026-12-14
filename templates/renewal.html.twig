@@ -72,20 +72,20 @@
                 <span>{{ __('Print (PDF)', 'renewalplan') }}</span>
             </button>
             <div class="dropdown-menu dropdown-menu-end p-3" style="min-width: 19rem" data-renewalplan-print
-                 data-error="{{ __('Tick at least one part to print.', 'renewalplan') }}">
-                <div class="small text-muted mb-2">{{ __('Print in one PDF:', 'renewalplan') }}</div>
-                {% for report, title in pdf_reports %}
-                    <label class="form-check mb-1">
-                        <input type="checkbox" class="form-check-input" value="{{ report }}" data-renewalplan-report
-                               {{ report == 'list' ? 'checked' }}>
-                        <span class="form-check-label">
-                            {{ title }}
-                            {% if report == 'list' %}
-                                <small class="text-muted">({{ __('with the list filters', 'renewalplan') }})</small>
-                            {% endif %}
-                        </span>
-                    </label>
-                {% endfor %}
+                 data-error="{{ __('Tick at least one summary to print.', 'renewalplan') }}">
+                <div data-renewalplan-print-tab="list">
+                    <div class="fw-bold">{{ pdf_reports.list }}</div>
+                    <div class="small text-muted">{{ __('With the filters and order of the list.', 'renewalplan') }}</div>
+                </div>
+                <div data-renewalplan-print-tab="summaries" hidden>
+                    <div class="small text-muted mb-2">{{ __('Summaries to print in one PDF:', 'renewalplan') }}</div>
+                    {% for report, title in pdf_reports|filter((title, report) => report != 'list') %}
+                        <label class="form-check mb-1">
+                            <input type="checkbox" class="form-check-input" value="{{ report }}" data-renewalplan-report checked>
+                            <span class="form-check-label">{{ title }}</span>
+                        </label>
+                    {% endfor %}
+                </div>
                 <div class="small text-muted mt-2 mb-1">{{ __('Paper:', 'renewalplan') }}</div>
                 <div class="d-grid gap-1">
                     {% for option in pdf_options %}

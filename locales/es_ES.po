@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: renewalplan 0.16.0\n"
+"Project-Id-Version: renewalplan 0.16.1\n"
 "Language: es_ES\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -514,14 +514,11 @@ msgstr "No tienes permiso para cambiar este filtro guardado."
 msgid "List of computers"
 msgstr "Lista de equipos"
 
-msgid "Print in one PDF:"
-msgstr "Imprimir en un mismo PDF:"
-
-msgid "with the list filters"
-msgstr "con los filtros de la lista"
-
 msgid "Paper:"
 msgstr "Papel:"
 
-msgid "Tick at least one part to print."
-msgstr "Marca al menos una parte para imprimir."
+msgid "With the filters and order of the list."
+msgstr "Con los filtros y el orden de la lista."
+
+msgid "Summaries to print in one PDF:"
+msgstr "Resúmenes a imprimir en un mismo PDF:"

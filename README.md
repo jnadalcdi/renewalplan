@@ -19,7 +19,7 @@
 - **Filtros guardados**, comunes para todos los usuarios: se guardan los filtros y el orden actuales con un nombre (por ejemplo, "CPD torres y portátiles") y se aplican con un clic desde un botón. Cualquiera puede crearlos; solo quien lo creó o un administrador puede actualizarlos, renombrarlos o eliminarlos. Cada usuario puede elegir uno para que se le abra por defecto.
 - **Orden por varias columnas**: en el formulario de filtros, "Ordenar por" y "Luego por" (hasta tres niveles, ascendente o descendente). También con clic en las cabeceras (Mayús + clic añade un nivel).
 - **Exportación** de la lista filtrada a CSV (Excel), con las columnas que cada usuario elija y guarde (*Columnas de informes*).
-- **Imprimir (PDF)**, desde un único botón arriba: se marca qué sale en el mismo PDF (la lista con sus filtros, la matriz por área y tipo, el parque por tipo y el parque por área, con las líneas marcadas en los recuadros) y se elige el papel: A4 o A3, vertical o apaisado.
+- **Imprimir (PDF)**, desde el botón de arriba, según la pestaña abierta: en *Lista*, la lista con sus filtros y orden; en *Resúmenes*, los recuadros que marques (matriz por área y tipo, parque por tipo, parque por área, con las líneas marcadas) juntos en un mismo PDF. Papel A4 o A3, vertical o apaisado.
 - **Configuración** (*Configuración > General > Plan de renovación*): meses de aviso y estados de GLPI que se excluyen del plan (por ejemplo, equipos dados de baja).
 
 La fecha de compra se toma de la **información financiera** de GLPI, por lo que para ver el panel hacen falta permisos de lectura sobre *Ordenadores* y sobre *Información financiera*. Para modificar la configuración hace falta permiso de actualización sobre *Configuración*.

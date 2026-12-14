@@ -1367,8 +1367,10 @@ final class Renewal extends CommonGLPI
      * and the table with the report columns chosen by the user.
      *
      * @param array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, page: int, limit: int} $filters
+     *
+     * @return array{0: string, 1: int} HTML and number of computers
      */
-    private static function getListPdfSection(array $filters): string
+    private static function getListPdfSection(array $filters): array
     {
         $data   = self::getDashboardData($filters, false);
         $labels = self::getStatusLabels();
@@ -1418,14 +1420,14 @@ final class Renewal extends CommonGLPI
         }
         $html .= '</tbody></table>';
 
-        return $html;
+        return [$html, $data['total']];
     }
 
     /**
      * Render HTML to a PDF with GLPI's PDF engine (GLPIPDF / TCPDF, user's
      * PDF font), shown in the browser.
      */
-    private static function makePdfResponse(string $html, string $title, string $slug, string $orientation, string $format, ?int $count): Response
+    private static function makePdfResponse(string $html, string $title, string $slug, string $orientation, string $format, int $count): Response
     {
         $orientation = in_array($orientation, self::PDF_ORIENTATIONS, true) ? $orientation : 'L';
         $format      = in_array($format, self::PDF_FORMATS, true) ? $format : 'A4';
@@ -1463,8 +1465,10 @@ final class Renewal extends CommonGLPI
      *
      * @param array<int, string>             $reports boxes to print ('matrix', 'type', 'area')
      * @param array<string, array<int, int>> $picks   ticked lines per box: ['type' => [...], 'area' => [...]] (-1 = without)
+     *
+     * @return array{0: string, 1: int} HTML and number of computers of the park
      */
-    private static function getSummaryPdfSections(array $reports, array $picks): string
+    private static function getSummaryPdfSections(array $reports, array $picks): array
     {
         $data    = self::getSummaryData();
         $th   = static fn(string $text, string $extra = ''): string => '<th' . $extra . '>' . htmlescape($text) . '</th>';
@@ -1579,7 +1583,7 @@ final class Renewal extends CommonGLPI
             $html .= '<br>';
         }
 
-        return $html;
+        return [$html, $total];
     }
 
     /**
@@ -1598,35 +1602,30 @@ final class Renewal extends CommonGLPI
     }
 
     /**
-     * One PDF with the chosen parts, in this order: the list of computers
-     * (with the list filters), the area x type matrix, the park by type and
-     * the park by area (whole park; ticked lines only, if any).
+     * PDF of the open tab: the list of computers (with the list filters), or
+     * the chosen boxes of the "Summaries" tab together (whole park; ticked
+     * lines only, if any) in this order: matrix, park by type, park by area.
      *
      * @param array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, page: int, limit: int} $filters
-     * @param array<int, string>             $reports parts to print (keys of getPdfReportTitles())
+     * @param array<int, string>             $reports parts to print (keys of getPdfReportTitles()); 'list' prints only the list
      * @param array<string, array<int, int>> $picks   ticked lines of the park boxes: ['type' => [...], 'area' => [...]] (-1 = without)
      */
     public static function getPdfResponse(array $filters, array $reports, string $orientation, string $format, array $picks): Response
     {
         $titles  = self::getPdfReportTitles();
-        $reports = array_values(array_intersect(array_keys($titles), $reports)) ?: ['list'];
+        $reports = array_values(array_intersect(array_keys($titles), $reports));
+        $printed = '<p>' . htmlescape(sprintf(__('Printed on %s', 'renewalplan'), Html::convDateTime(date('Y-m-d H:i:s')))) . '</p>';
 
-        $html = '<p>' . htmlescape(sprintf(__('Printed on %s', 'renewalplan'), Html::convDateTime(date('Y-m-d H:i:s')))) . '</p>';
-        if (in_array('list', $reports, true)) {
-            $html .= (count($reports) > 1 ? '<h3>' . htmlescape($titles['list']) . '</h3>' : '') . self::getListPdfSection($filters) . '<br>';
-        }
-        $summaries = array_values(array_diff($reports, ['list']));
-        if ($summaries !== []) {
-            $html .= self::getSummaryPdfSections($summaries, $picks);
+        if ($reports === [] || in_array('list', $reports, true)) {
+            [$html, $count] = self::getListPdfSection($filters);
+
+            return self::makePdfResponse($printed . $html, __('Computer renewal plan', 'renewalplan'), 'renewal-plan', $orientation, $format, $count);
         }
 
-        $title = match (true) {
-            $reports === ['list'] => __('Computer renewal plan', 'renewalplan'),
-            count($reports) === 1 => $titles[$reports[0]],
-            default               => __('Computer renewal plan', 'renewalplan'),
-        };
+        [$html, $count] = self::getSummaryPdfSections($reports, $picks);
+        $title          = count($reports) === 1 ? $titles[$reports[0]] : __('Renewal plan summaries', 'renewalplan');
 
-        return self::makePdfResponse($html, $title, 'renewal-plan', $orientation, $format, null);
+        return self::makePdfResponse($printed . $html, $title, 'renewal-summaries', $orientation, $format, $count);
     }
 
     /**
