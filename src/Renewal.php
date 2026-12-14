@@ -203,6 +203,18 @@ final class Renewal extends CommonGLPI
         $status = $string('status');
         $sort   = $string('sort');
 
+        // Sort chosen in the filter form: sort_by[] / sort_dir[] (one pair per level)
+        if (is_array($params['sort_by'] ?? null)) {
+            $dirs   = is_array($params['sort_dir'] ?? null) ? $params['sort_dir'] : [];
+            $levels = [];
+            foreach ($params['sort_by'] as $i => $key) {
+                if (is_string($key) && $key !== '') {
+                    $levels[] = (($dirs[$i] ?? '') === 'desc' ? '-' : '') . $key;
+                }
+            }
+            $sort = implode(',', $levels);
+        }
+
         return [
             'q'            => mb_substr($string('q'), 0, 100),
             'area'         => $ids('area'),
@@ -736,6 +748,42 @@ final class Renewal extends CommonGLPI
     }
 
     /**
+     * Name of each sortable column, for the "Sort by" selects of the filter form.
+     *
+     * @return array<string, string>
+     */
+    private static function getSortLabels(): array
+    {
+        return [
+            'expiry'   => __('Renewal date', 'renewalplan'),
+            'buy_date' => __('Date of purchase'),
+            'area'     => Area::getTypeName(1),
+            'type'     => ComputerType::getTypeName(1),
+            'status'   => __('Status', 'renewalplan'),
+            'name'     => __('Name'),
+            'location' => Location::getTypeName(1),
+            'user'     => __('User'),
+            'serial'   => __('Serial number'),
+            'review'   => __('To renew', 'renewalplan'),
+        ];
+    }
+
+    /**
+     * Sort levels for the three "Sort by / then by" selects of the filter form.
+     *
+     * @return array<int, array{key: string, desc: bool}>
+     */
+    private static function getSortLevelsForForm(string $sort): array
+    {
+        $levels = [];
+        foreach (explode(',', $sort) as $level) {
+            $levels[] = ['key' => ltrim($level, '-'), 'desc' => str_starts_with($level, '-')];
+        }
+
+        return array_slice(array_pad($levels, 3, ['key' => '', 'desc' => false]), 0, 3);
+    }
+
+    /**
      * Header links to sort the list: a click sorts by that column only
      * (again: reverse order); Shift/Ctrl + click adds it as next level
      * (again: reverse, a third time: remove it).
@@ -859,6 +907,8 @@ final class Renewal extends CommonGLPI
             'page_sizes'       => self::PAGE_SIZES,
             'pdf_options'      => self::getPdfOptions(),
             'sort_links'       => self::getSortLinks($filters['sort']),
+            'sort_options'     => self::getSortLabels(),
+            'sort_levels'      => self::getSortLevelsForForm($filters['sort']),
             'saved_filters'    => self::getSavedFiltersForDisplay($filters),
             'filters_url'      => self::getUpdateURL('filters.php'),
             'current_query'    => http_build_query(SavedFilter::extract($filters)),

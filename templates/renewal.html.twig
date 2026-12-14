@@ -253,7 +253,6 @@
                             </label>
                         </div>
                         <div class="col-12 col-md-4 col-xl-2 d-flex gap-2">
-                            <input type="hidden" name="sort" value="{{ filters.sort }}">
                             <input type="hidden" name="limit" value="{{ filters.limit }}">
                             {% if filters.edit %}
                                 <input type="hidden" name="edit" value="1">
@@ -266,6 +265,31 @@
                                 <i class="ti ti-filter-off"></i>
                             </a>
                         </div>
+                    </div>
+                    {# Sort: up to three levels (also set by clicking the list headers) #}
+                    <div class="row g-2 align-items-end mt-1">
+                        {% for level in sort_levels %}
+                            <div class="col-12 col-md-4">
+                                <label class="form-label" for="renewalplan_sort_{{ loop.index }}">
+                                    {{ loop.first ? __('Sort by', 'renewalplan') : __('Then by', 'renewalplan') }}
+                                </label>
+                                <div class="input-group">
+                                    <select class="form-select" id="renewalplan_sort_{{ loop.index }}" name="sort_by[]">
+                                        {% if not loop.first %}
+                                            <option value="">—</option>
+                                        {% endif %}
+                                        {% for key, label in sort_options %}
+                                            <option value="{{ key }}" {{ level.key == key ? 'selected' }}>{{ label }}</option>
+                                        {% endfor %}
+                                    </select>
+                                    <select class="form-select" name="sort_dir[]" style="max-width: 10rem"
+                                            aria-label="{{ __('Order', 'renewalplan') }}">
+                                        <option value="asc" {{ not level.desc ? 'selected' }}>{{ __('Ascending', 'renewalplan') }}</option>
+                                        <option value="desc" {{ level.desc ? 'selected' }}>{{ __('Descending', 'renewalplan') }}</option>
+                                    </select>
+                                </div>
+                            </div>
+                        {% endfor %}
                     </div>
                 </div>
             </form>
