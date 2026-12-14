@@ -301,7 +301,7 @@ final class Renewal extends CommonGLPI
      *
      * @param array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, order: string, page: int, limit: int} $filters
      *
-     * @return array{rows: array<int, array<string, mixed>>, renew_count: int, total: int, page: int, pages: int, counters: array<string, int>, years: array<int, int>, matrix: array<string, mixed>}
+     * @return array{rows: array<int, array<string, mixed>>, renew_count: int, type_summary: array<int, array<string, mixed>>, area_summary: array<int, array<string, mixed>>, total: int, page: int, pages: int, counters: array<string, int>, years: array<int, int>, matrix: array<string, mixed>}
      */
     public static function getDashboardData(array $filters, bool $paginate = true): array
     {
@@ -311,12 +311,17 @@ final class Renewal extends CommonGLPI
         // so it always shows the whole picture (e.g. towers vs laptops per area).
         $matrix = self::buildMatrix($rows);
 
-        // Park per computer type: same scope as the matrix plus the area filter,
-        // so the box can sum several types (e.g. towers + laptops).
-        $type_summary = self::buildTypeSummary(array_values(array_filter(
+        // Park per computer type / per area: same scope as the matrix plus the
+        // filter on the other axis, so a box can sum several lines
+        // (e.g. towers + laptops of the selected areas).
+        $type_summary = self::buildGroupSummary(array_values(array_filter(
             $rows,
             static fn(array $row): bool => self::matchesId($row['area_id'], $filters['area']),
-        )));
+        )), 'type_id', 'type');
+        $area_summary = self::buildGroupSummary(array_values(array_filter(
+            $rows,
+            static fn(array $row): bool => self::matchesId($row['type_id'], $filters['type']),
+        )), 'area_id', 'area');
 
         $rows = array_values(array_filter(
             $rows,
@@ -372,6 +377,7 @@ final class Renewal extends CommonGLPI
             'years'    => array_values($years),
             'matrix'   => $matrix,
             'type_summary' => $type_summary,
+            'area_summary' => $area_summary,
         ];
     }
 
@@ -391,9 +397,11 @@ final class Renewal extends CommonGLPI
      *
      * @param array<int, array{id: int, name: string, total: int, expired: int, soon: int, renew: int}> $types
      *
-     * @return array{types: array<int, array<string, mixed>>, total: array<string, mixed>}
+     * @param array<int, int>|null $picks ids of the lines to add up in a "selection" line (-1 = none)
+     *
+     * @return array{lines: array<int, array<string, mixed>>, total: array<string, mixed>, selection: ?array<string, mixed>}
      */
-    private static function addPercentages(array $types): array
+    private static function addPercentages(array $types, ?array $picks = null): array
     {
         $pct = static fn(int $part, int $whole): string => $whole > 0
             ? Html::formatNumber($part * 100 / $whole, false, 1) . ' %'
@@ -406,32 +414,47 @@ final class Renewal extends CommonGLPI
             return $line;
         };
 
-        $total = ['total' => 0, 'expired' => 0, 'soon' => 0, 'renew' => 0];
-        foreach ($types as $type) {
-            foreach ($total as $key => $value) {
-                $total[$key] = $value + $type[$key];
+        $sum = static function (array $lines): array {
+            $total = ['total' => 0, 'expired' => 0, 'soon' => 0, 'renew' => 0];
+            foreach ($lines as $line) {
+                foreach ($total as $key => $value) {
+                    $total[$key] = $value + $line[$key];
+                }
             }
+
+            return $total;
+        };
+
+        $selection = null;
+        if ($picks !== null && $picks !== []) {
+            $selection = $with_pct($sum(array_filter(
+                $types,
+                static fn(array $line): bool => in_array($line['id'] === 0 ? -1 : $line['id'], $picks, true),
+            )));
         }
 
         return [
-            'types' => array_map($with_pct, $types),
-            'total' => $with_pct($total),
+            'lines'     => array_map($with_pct, $types),
+            'total'     => $with_pct($sum($types)),
+            'selection' => $selection,
         ];
     }
 
     /**
-     * Computers per type: park, expired, expiring soon and chosen to renew.
+     * Computers per group (type or area): park, expired, expiring soon and chosen to renew.
      *
      * @param array<int, array<string, mixed>> $rows
+     * @param string                           $id_key   'type_id' or 'area_id'
+     * @param string                           $name_key 'type' or 'area'
      *
      * @return array<int, array{id: int, name: string, total: int, expired: int, soon: int, renew: int}>
      */
-    private static function buildTypeSummary(array $rows): array
+    private static function buildGroupSummary(array $rows, string $id_key, string $name_key): array
     {
         $types = [];
         foreach ($rows as $row) {
-            $id = $row['type_id'];
-            $types[$id] ??= ['id' => $id, 'name' => $row['type'], 'total' => 0, 'expired' => 0, 'soon' => 0, 'renew' => 0];
+            $id = $row[$id_key];
+            $types[$id] ??= ['id' => $id, 'name' => $row[$name_key], 'total' => 0, 'expired' => 0, 'soon' => 0, 'renew' => 0];
             $types[$id]['total']++;
             if ($row['status'] === self::STATUS_EXPIRED) {
                 $types[$id]['expired']++;
@@ -735,6 +758,7 @@ final class Renewal extends CommonGLPI
             'years'            => $data['years'],
             'matrix'           => $data['matrix'],
             'type_summary'     => self::addPercentages($data['type_summary']),
+            'area_summary'     => self::addPercentages($data['area_summary']),
             'decimal_sep'      => substr(Html::formatNumber(0.5, false, 1), 1, 1),
             'area_none'        => self::AREA_NONE,
             'type_none'        => self::TYPE_NONE,
@@ -1113,9 +1137,6 @@ final class Renewal extends CommonGLPI
      */
     public static function getPdfResponse(array $filters, string $orientation, string $format): Response
     {
-        $orientation = in_array($orientation, self::PDF_ORIENTATIONS, true) ? $orientation : 'L';
-        $format      = in_array($format, self::PDF_FORMATS, true) ? $format : 'A4';
-
         $data   = self::getDashboardData($filters, false);
         $labels = self::getStatusLabels();
         $title  = __('Computer renewal plan', 'renewalplan');
@@ -1148,17 +1169,10 @@ final class Renewal extends CommonGLPI
         foreach ($labels as $status => $label) {
             $counters[] = sprintf('%s: %d', $label, $data['counters'][$status]);
         }
-        $summary = [
-            sprintf(__('Printed on %s', 'renewalplan'), Html::convDateTime(date('Y-m-d H:i:s'))),
+        $html = self::getPdfIntro($filters, [
             sprintf(_n('%d computer', '%d computers', $data['total'], 'renewalplan'), $data['total']),
             implode(' · ', $counters),
-        ];
-        $filter_text = self::describeFilters($filters);
-
-        $html = '<p>' . htmlescape(implode(' — ', $summary)) . '</p>';
-        if ($filter_text !== '') {
-            $html .= '<p><b>' . htmlescape(__('Filters', 'renewalplan')) . ':</b> ' . htmlescape($filter_text) . '</p>';
-        }
+        ]);
 
         $html .= '<table border="1" cellpadding="2"><thead><tr style="background-color:#dee2e6;font-weight:bold;">';
         foreach ($columns as [$label, $width]) {
@@ -1189,29 +1203,148 @@ final class Renewal extends CommonGLPI
         }
         $html .= '</tbody></table>';
 
+        return self::makePdfResponse($html, $title, 'renewal-plan', $orientation, $format, $data['total']);
+    }
+
+    /**
+     * Date of printing, some summary lines and the active filters, at the top of a PDF.
+     *
+     * @param array<string, mixed> $filters
+     * @param array<int, string>   $lines
+     */
+    private static function getPdfIntro(array $filters, array $lines): string
+    {
+        array_unshift($lines, sprintf(__('Printed on %s', 'renewalplan'), Html::convDateTime(date('Y-m-d H:i:s'))));
+
+        $html        = '<p>' . htmlescape(implode(' — ', $lines)) . '</p>';
+        $filter_text = self::describeFilters($filters);
+        if ($filter_text !== '') {
+            $html .= '<p><b>' . htmlescape(__('Filters', 'renewalplan')) . ':</b> ' . htmlescape($filter_text) . '</p>';
+        }
+
+        return $html;
+    }
+
+    /**
+     * Render HTML to a PDF with GLPI's PDF engine (GLPIPDF / TCPDF, user's
+     * PDF font), shown in the browser.
+     */
+    private static function makePdfResponse(string $html, string $title, string $slug, string $orientation, string $format, ?int $count): Response
+    {
+        $orientation = in_array($orientation, self::PDF_ORIENTATIONS, true) ? $orientation : 'L';
+        $format      = in_array($format, self::PDF_FORMATS, true) ? $format : 'A4';
+
         $pdf = new GLPIPDF(
             [
                 'orientation' => $orientation,
                 'format'      => $format,
                 'font_size'   => match (true) {
-                    $format === 'A3'   => 8,
+                    $format === 'A3'     => 8,
                     $orientation === 'L' => 7,
-                    default            => 6,
+                    default              => 6,
                 },
                 'font'        => $_SESSION['glpipdffont'] ?? 'helvetica',
             ],
-            $data['total'],
+            $count,
             $title,
         );
         $pdf->writeHTML($html, true, false, true);
 
-        $filename = sprintf('renewal-plan-%s-%s.pdf', date('Y-m-d'), strtolower($format . $orientation));
+        $filename = sprintf('%s-%s-%s.pdf', $slug, date('Y-m-d'), strtolower($format . $orientation));
 
         return new Response($pdf->Output($filename, 'S'), 200, [
             'Content-Type'        => 'application/pdf',
             'Content-Disposition' => 'inline; filename="' . $filename . '"',
             'Cache-Control'       => 'no-store',
         ]);
+    }
+
+    /** Summaries that can be printed on their own. */
+    public const PDF_REPORTS = ['matrix', 'type', 'area'];
+
+    /**
+     * One box of the "Summaries" tab as a PDF: the area x type matrix, or the
+     * park by type / by area (with a "selection" line for the ticked lines).
+     *
+     * @param array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, status: string, year: int, review: bool, edit: bool, sort: string, order: string, page: int, limit: int} $filters
+     * @param array<int, int> $picks ticked lines of the box (-1 = without area / type)
+     */
+    public static function getSummaryPdfResponse(array $filters, string $report, string $orientation, string $format, array $picks): Response
+    {
+        $data = self::getDashboardData($filters, false);
+        $th   = static fn(string $text, string $extra = ''): string => '<th' . $extra . '>' . htmlescape($text) . '</th>';
+        $td   = static fn(string $text, string $extra = ''): string => '<td' . $extra . '>' . htmlescape($text) . '</td>';
+        $head = ' style="background-color:#dee2e6;font-weight:bold;"';
+
+        if ($report === 'matrix') {
+            $title  = __('Summary by area and type', 'renewalplan');
+            $matrix = $data['matrix'];
+            $html   = self::getPdfIntro($filters, [
+                sprintf(_n('%d computer', '%d computers', $matrix['total'], 'renewalplan'), $matrix['total']),
+                __('In each cell: total (expired / expiring soon)', 'renewalplan'),
+            ]);
+            $html .= '<table border="1" cellpadding="3" align="center"><thead><tr' . $head . '>'
+                . $th(Area::getTypeName(1) . ' \\ ' . ComputerType::getTypeName(1));
+            foreach ($matrix['types'] as $type) {
+                $html .= $th($type['name']);
+            }
+            $html .= $th(__('Total', 'renewalplan')) . '</tr></thead><tbody>';
+            foreach ($matrix['areas'] as $area) {
+                $html .= '<tr>' . $th($area['name'], ' align="left"');
+                foreach ($matrix['types'] as $type) {
+                    $cell  = $matrix['cells'][$area['id']][$type['id']] ?? null;
+                    $html .= $td($cell === null ? '·' : sprintf('%d (%d / %d)', $cell['total'], $cell['expired'], $cell['soon']));
+                }
+                $html .= $td((string) $matrix['area_totals'][$area['id']], ' style="font-weight:bold;"') . '</tr>';
+            }
+            $html .= '<tr style="font-weight:bold;">' . $th(__('Total', 'renewalplan'), ' align="left"');
+            foreach ($matrix['types'] as $type) {
+                $html .= $td((string) $matrix['type_totals'][$type['id']]);
+            }
+            $html .= $td((string) $matrix['total']) . '</tr></tbody></table>';
+
+            return self::makePdfResponse($html, $title, 'renewal-summary', $orientation, $format, $matrix['total']);
+        }
+
+        $is_type = $report !== 'area';
+        $title   = $is_type ? __('Park by computer type', 'renewalplan') : __('Park by area of use', 'renewalplan');
+        $summary = self::addPercentages($is_type ? $data['type_summary'] : $data['area_summary'], $picks);
+        $labels  = self::getStatusLabels();
+
+        $html = self::getPdfIntro($filters, [
+            sprintf(_n('%d computer', '%d computers', $summary['total']['total'], 'renewalplan'), $summary['total']['total']),
+        ]);
+        $html .= '<table border="1" cellpadding="3"><thead><tr' . $head . '>'
+            . $th($is_type ? ComputerType::getTypeName(1) : Area::getTypeName(1), ' width="28%"')
+            . $th(__('Park', 'renewalplan'), ' width="12%" align="right"')
+            . $th($labels[self::STATUS_EXPIRED], ' width="10%" align="right"') . $th('%', ' width="10%" align="right"')
+            . $th($labels[self::STATUS_SOON], ' width="10%" align="right"') . $th('%', ' width="10%" align="right"')
+            . $th(__('To renew', 'renewalplan'), ' width="10%" align="right"') . $th('%', ' width="10%" align="right"')
+            . '</tr></thead><tbody>';
+        $line_html = static function (string $name, array $line, string $style = '') use ($td): string {
+            $right = ' align="right"';
+
+            return '<tr' . $style . '>' . $td($name, ' width="28%"')
+                . $td((string) $line['total'], ' width="12%"' . $right)
+                . $td((string) $line['expired'], ' width="10%"' . $right) . $td($line['expired_pct'], ' width="10%"' . $right)
+                . $td((string) $line['soon'], ' width="10%"' . $right) . $td($line['soon_pct'], ' width="10%"' . $right)
+                . $td((string) $line['renew'], ' width="10%"' . $right) . $td($line['renew_pct'], ' width="10%"' . $right)
+                . '</tr>';
+        };
+        foreach ($summary['lines'] as $line) {
+            $html .= $line_html($line['name'], $line);
+        }
+        if ($summary['selection'] !== null) {
+            $names = array_map(
+                static fn(array $line): string => $line['name'],
+                array_filter($summary['lines'], static fn(array $line): bool => in_array($line['id'] === 0 ? -1 : $line['id'], $picks, true)),
+            );
+            $html .= $line_html(__('Selection', 'renewalplan') . ': ' . implode(', ', $names), $summary['selection'], ' style="background-color:#dbe7f7;font-weight:bold;"');
+        }
+        $html .= $line_html(__('Total', 'renewalplan'), $summary['total'], ' style="font-weight:bold;"');
+        $html .= '</tbody></table>';
+
+        return self::makePdfResponse($html, $title, $is_type ? 'renewal-park-by-type' : 'renewal-park-by-area', $orientation, $format, $summary['total']['total']);
     }
 
     /**

@@ -165,74 +165,118 @@ document.addEventListener('change', (event) => {
     });
 })();
 
-// Park by computer type: add up the ticked types (remembered in the browser)
+// Summaries tab: park by type / by area, add up the ticked lines
+// (remembered in the browser, one selection per box)
 $(() => {
-    const box = document.querySelector('[data-renewalplan-type-summary]');
-    if (!box) {
-        return;
-    }
-    const storageKey = 'renewalplan.typeSummary';
-    const decimal    = box.dataset.renewalplanDecimal || ',';
-    const rows       = [...box.querySelectorAll('tr[data-renewalplan-type]')];
-    const selection  = box.querySelector('[data-renewalplan-type-selection]');
-    const pct = (part, whole) => (whole > 0 ? `${(part * 100 / whole).toFixed(1).replace('.', decimal)} %` : '—');
+    document.querySelectorAll('[data-renewalplan-group-summary]').forEach((box) => {
+        const group      = box.dataset.renewalplanGroupSummary; // 'type' or 'area', also the list filter
+        const storageKey = `renewalplan.summary.${group}`;
+        const decimal    = box.dataset.renewalplanDecimal || ',';
+        const rows       = [...box.querySelectorAll('tr[data-renewalplan-group-id]')];
+        const selection  = box.querySelector('[data-renewalplan-group-selection]');
+        const pick       = (row) => row.querySelector('[data-renewalplan-group-pick]');
+        const pickedIds  = () => rows.filter((row) => pick(row).checked).map((row) => row.dataset.renewalplanGroupId);
+        const pct = (part, whole) => (whole > 0 ? `${(part * 100 / whole).toFixed(1).replace('.', decimal)} %` : '—');
 
-    const update = () => {
-        const picked = rows.filter((row) => row.querySelector('[data-renewalplan-type-pick]').checked);
-        const sums   = {total: 0, expired: 0, soon: 0, renew: 0};
-        picked.forEach((row) => {
-            Object.keys(sums).forEach((key) => {
-                sums[key] += parseInt(row.dataset[key], 10) || 0;
+        const update = () => {
+            const picked = rows.filter((row) => pick(row).checked);
+            const sums   = {total: 0, expired: 0, soon: 0, renew: 0};
+            picked.forEach((row) => {
+                Object.keys(sums).forEach((key) => {
+                    sums[key] += parseInt(row.dataset[key], 10) || 0;
+                });
             });
+            Object.keys(sums).forEach((key) => {
+                selection.querySelector(`[data-sum="${key}"]`).textContent = sums[key];
+            });
+            ['expired', 'soon', 'renew'].forEach((key) => {
+                selection.querySelector(`[data-pct="${key}"]`).textContent = pct(sums[key], sums.total);
+            });
+            selection.classList.toggle('d-none', picked.length === 0);
+            try {
+                localStorage.setItem(storageKey, JSON.stringify(pickedIds()));
+            } catch (e) {
+                // storage unavailable: selection is simply not remembered
+            }
+        };
+
+        let saved = [];
+        try {
+            saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
+        } catch (e) {
+            saved = [];
+        }
+        rows.forEach((row) => {
+            pick(row).checked = Array.isArray(saved) && saved.includes(row.dataset.renewalplanGroupId);
         });
-        Object.keys(sums).forEach((key) => {
-            const cell = selection.querySelector(`[data-sum="${key}"]`);
-            if (cell) {
-                cell.textContent = sums[key];
+        update();
+
+        box.addEventListener('change', (event) => {
+            if (event.target.matches('[data-renewalplan-group-pick]')) {
+                update();
             }
         });
-        ['expired', 'soon', 'renew'].forEach((key) => {
-            selection.querySelector(`[data-pct="${key}"]`).textContent = pct(sums[key], sums.total);
+
+        box.addEventListener('click', (event) => {
+            // PDF of this box: add the ticked lines (pick[]) to the link
+            const pdf = event.target.closest('[data-renewalplan-summary-pdf]');
+            if (pdf) {
+                const url = new URL(pdf.href, window.location.href);
+                url.searchParams.delete('pick[]');
+                pickedIds().forEach((id) => url.searchParams.append('pick[]', id));
+                pdf.href = url.toString();
+                return;
+            }
+
+            // Filter the list by the ticked lines
+            const link = event.target.closest('[data-renewalplan-group-show]');
+            if (!link) {
+                return;
+            }
+            event.preventDefault();
+            const params = new URLSearchParams(window.location.search);
+            [...params.keys()]
+                .filter((key) => key === group || key.startsWith(`${group}[`))
+                .forEach((key) => params.delete(key));
+            pickedIds().forEach((id) => params.append(`${group}[]`, id));
+            params.set('page', '1');
+            rememberTab('list');
+            window.location.href = `${link.dataset.baseUrl}?${params.toString()}`;
         });
-        selection.classList.toggle('d-none', picked.length === 0);
-        try {
-            localStorage.setItem(storageKey, JSON.stringify(picked.map((row) => row.dataset.renewalplanType)));
-        } catch (e) {
-            // storage unavailable: selection is simply not remembered
-        }
-    };
+    });
+});
 
-    let saved = [];
+// List / Summaries tabs: reopen the last one, except after a link that
+// filters the list (summary numbers, "Show in the list")
+const rememberTab = (tab) => {
     try {
-        saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
+        sessionStorage.setItem('renewalplan.tab', tab);
     } catch (e) {
-        saved = [];
+        // storage unavailable
     }
-    rows.forEach((row) => {
-        row.querySelector('[data-renewalplan-type-pick]').checked = saved.includes(row.dataset.renewalplanType);
-    });
-    update();
-
-    box.addEventListener('change', (event) => {
-        if (event.target.matches('[data-renewalplan-type-pick]')) {
-            update();
+};
+$(() => {
+    const tabs = document.querySelector('[data-renewalplan-tabs]');
+    if (!tabs) {
+        return;
+    }
+    tabs.addEventListener('shown.bs.tab', (event) => rememberTab(event.target.dataset.renewalplanTab));
+    document.addEventListener('click', (event) => {
+        if (event.target instanceof Element && event.target.closest('[data-renewalplan-to-list]')) {
+            rememberTab('list');
         }
     });
 
-    // Filter the list by the ticked types
-    box.addEventListener('click', (event) => {
-        const link = event.target.closest('[data-renewalplan-type-show]');
-        if (!link) {
-            return;
-        }
-        event.preventDefault();
-        const params = new URLSearchParams(window.location.search);
-        [...params.keys()].filter((key) => key === 'type' || key.startsWith('type[')).forEach((key) => params.delete(key));
-        rows.filter((row) => row.querySelector('[data-renewalplan-type-pick]').checked)
-            .forEach((row) => params.append('type[]', row.dataset.renewalplanType));
-        params.set('page', '1');
-        window.location.href = `${link.dataset.baseUrl}?${params.toString()}`;
-    });
+    let last = null;
+    try {
+        last = sessionStorage.getItem('renewalplan.tab');
+    } catch (e) {
+        last = null;
+    }
+    const button = last && tabs.querySelector(`[data-renewalplan-tab="${last}"]`);
+    if (button && !button.classList.contains('active') && window.bootstrap?.Tab) {
+        window.bootstrap.Tab.getOrCreateInstance(button).show();
+    }
 });
 
 // Renewal plan filters: several areas / types, with GLPI's select2 when available

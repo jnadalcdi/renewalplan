@@ -44,6 +44,22 @@ if (($_GET['export'] ?? '') === 'csv') {
     return Renewal::getCsvResponse($filters);
 }
 
+if (($_GET['export'] ?? '') === 'pdf' && in_array($_GET['report'] ?? '', Renewal::PDF_REPORTS, true)) {
+    // One box of the "Summaries" tab; pick[] = lines ticked in the box
+    $picks = array_values(array_filter(
+        array_map('intval', array_filter((array) ($_GET['pick'] ?? []), 'is_scalar')),
+        static fn(int $id): bool => $id > 0 || $id === -1,
+    ));
+
+    return Renewal::getSummaryPdfResponse(
+        $filters,
+        $_GET['report'],
+        is_string($_GET['orientation'] ?? null) ? $_GET['orientation'] : 'P',
+        is_string($_GET['format'] ?? null) ? $_GET['format'] : 'A4',
+        $picks,
+    );
+}
+
 if (($_GET['export'] ?? '') === 'pdf') {
     return Renewal::getPdfResponse(
         $filters,

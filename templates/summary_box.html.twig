@@ -1,0 +1,98 @@
+{#
+ # -------------------------------------------------------------------------
+ # Renewal Plan plugin for GLPI
+ # -------------------------------------------------------------------------
+ # MIT License - see LICENSE file.
+ # -------------------------------------------------------------------------
+ #
+ # Park by computer type or by area of use: one line per group, with expired,
+ # expiring soon and chosen-to-renew computers and their percentage; lines can
+ # be ticked to add them up (public/js/renewalplan.js).
+ #
+ # Variables: group ('type' or 'area', also the list filter), summary
+ # ({lines, total}), title, icon, label, none_id, plus the dashboard ones.
+ #}
+
+    {% if summary.lines is not empty %}
+    <div class="card mb-3" data-renewalplan-group-summary="{{ group }}" data-renewalplan-decimal="{{ decimal_sep }}">
+        <div class="card-header">
+            <h3 class="card-title">
+                <i class="{{ icon }} me-1"></i>
+                {{ title }}
+            </h3>
+            <div class="card-actions d-flex align-items-center gap-2">
+                <span class="small text-muted">
+                    {{ __('Tick lines to add them up. Percentages are of the park of each line.', 'renewalplan') }}
+                </span>
+                {{ include('@renewalplan/pdf_menu.html.twig', {report: group}) }}
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm table-vcenter card-table mb-0 text-end">
+                <thead>
+                    <tr>
+                        <th class="w-1"></th>
+                        <th class="text-start">{{ label }}</th>
+                        <th>{{ __('Park', 'renewalplan') }}</th>
+                        <th>{{ status_labels['expired'] }}</th>
+                        <th>%</th>
+                        <th>{{ status_labels['soon'] }} <small class="fw-normal">({{ _n('%d month', '%d months', warning_months, 'renewalplan')|format(warning_months) }})</small></th>
+                        <th>%</th>
+                        <th>{{ __('To renew', 'renewalplan') }}</th>
+                        <th>%</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for line in summary.lines %}
+                        <tr data-renewalplan-group-id="{{ line.id ?: none_id }}"
+                            data-total="{{ line.total }}" data-expired="{{ line.expired }}"
+                            data-soon="{{ line.soon }}" data-renew="{{ line.renew }}">
+                            <td>
+                                <input type="checkbox" class="form-check-input m-0" data-renewalplan-group-pick
+                                       aria-label="{{ line.name }}">
+                            </td>
+                            <td class="text-start {{ line.id ? '' : 'text-muted' }}">
+                                <a class="text-reset" href="{{ base_url }}?{{ filters|merge({(group): [line.id ?: none_id], 'page': 1})|url_encode }}" data-renewalplan-to-list>{{ line.name }}</a>
+                            </td>
+                            <td class="fw-bold">{{ line.total }}</td>
+                            <td class="text-danger">{{ line.expired }}</td>
+                            <td class="text-danger">{{ line.expired_pct }}</td>
+                            <td class="text-warning">{{ line.soon }}</td>
+                            <td class="text-warning">{{ line.soon_pct }}</td>
+                            <td class="text-primary">{{ line.renew }}</td>
+                            <td class="text-primary">{{ line.renew_pct }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr class="bg-primary-lt fw-bold d-none" data-renewalplan-group-selection>
+                        <td><i class="ti ti-sum"></i></td>
+                        <td class="text-start">
+                            {{ __('Selection', 'renewalplan') }}
+                            <a href="#" class="ms-2 fw-normal small" data-renewalplan-group-show
+                               data-base-url="{{ base_url }}">{{ __('Show in the list', 'renewalplan') }}</a>
+                        </td>
+                        <td data-sum="total"></td>
+                        <td class="text-danger" data-sum="expired"></td>
+                        <td class="text-danger" data-pct="expired"></td>
+                        <td class="text-warning" data-sum="soon"></td>
+                        <td class="text-warning" data-pct="soon"></td>
+                        <td class="text-primary" data-sum="renew"></td>
+                        <td class="text-primary" data-pct="renew"></td>
+                    </tr>
+                    <tr class="fw-bold">
+                        <td></td>
+                        <td class="text-start">{{ __('Total', 'renewalplan') }}</td>
+                        <td>{{ summary.total.total }}</td>
+                        <td class="text-danger">{{ summary.total.expired }}</td>
+                        <td class="text-danger">{{ summary.total.expired_pct }}</td>
+                        <td class="text-warning">{{ summary.total.soon }}</td>
+                        <td class="text-warning">{{ summary.total.soon_pct }}</td>
+                        <td class="text-primary">{{ summary.total.renew }}</td>
+                        <td class="text-primary">{{ summary.total.renew_pct }}</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+{% endif %}

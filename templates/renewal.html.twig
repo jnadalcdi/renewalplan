@@ -108,163 +108,6 @@
         </div>
     </div>
 
-    {# Summary: computers per area of use (rows) and computer type (columns) #}
-    {% if matrix.total > 0 %}
-        <div class="card mb-3">
-            <div class="card-header">
-                <h3 class="card-title">
-                    <i class="ti ti-table me-1"></i>
-                    {{ __('Summary by area and type', 'renewalplan') }}
-                </h3>
-                <div class="card-actions small text-muted">
-                    <span class="badge bg-danger text-danger-fg">{{ status_labels['expired'] }}</span>
-                    <span class="badge bg-warning text-warning-fg">{{ status_labels['soon'] }}</span>
-                    {{ __('Click a number to filter the list.', 'renewalplan') }}
-                </div>
-            </div>
-            <div class="table-responsive">
-                <table class="table table-sm table-vcenter card-table mb-0 text-center">
-                    <thead>
-                        <tr>
-                            <th class="text-start">{{ area_label }} \ {{ type_label }}</th>
-                            {% for type in matrix.types %}
-                                <th>{{ type.name }}</th>
-                            {% endfor %}
-                            <th>{{ __('Total', 'renewalplan') }}</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for area in matrix.areas %}
-                            {% set area_filter = area.id ?: area_none %}
-                            <tr>
-                                <th class="text-start {{ area.id ? '' : 'text-muted' }}">{{ area.name }}</th>
-                                {% for type in matrix.types %}
-                                    {% set type_filter = type.id ?: type_none %}
-                                    {% set cell = matrix.cells[area.id][type.id] ?? null %}
-                                    {% set selected = filters.area == [area_filter] and filters.type == [type_filter] %}
-                                    <td class="{{ selected ? 'bg-primary-lt' : '' }}">
-                                        {% if cell %}
-                                            <a class="fw-bold fs-3 text-reset" href="{{ base_url }}?{{ filters|merge({'area': [area_filter], 'type': [type_filter], 'status': '', 'page': 1})|url_encode }}">{{ cell.total }}</a>
-                                            <div class="small">
-                                                {% if cell.expired %}
-                                                    <a class="badge bg-danger text-danger-fg" href="{{ base_url }}?{{ filters|merge({'area': [area_filter], 'type': [type_filter], 'status': 'expired', 'page': 1})|url_encode }}">{{ cell.expired }}</a>
-                                                {% endif %}
-                                                {% if cell.soon %}
-                                                    <a class="badge bg-warning text-warning-fg" href="{{ base_url }}?{{ filters|merge({'area': [area_filter], 'type': [type_filter], 'status': 'soon', 'page': 1})|url_encode }}">{{ cell.soon }}</a>
-                                                {% endif %}
-                                            </div>
-                                        {% else %}
-                                            <span class="text-muted">·</span>
-                                        {% endif %}
-                                    </td>
-                                {% endfor %}
-                                <td class="fw-bold {{ filters.area == [area_filter] and filters.type is empty ? 'bg-primary-lt' : '' }}">
-                                    <a class="text-reset" href="{{ base_url }}?{{ filters|merge({'area': [area_filter], 'type': [], 'status': '', 'page': 1})|url_encode }}">{{ matrix.area_totals[area.id] }}</a>
-                                </td>
-                            </tr>
-                        {% endfor %}
-                    </tbody>
-                    <tfoot>
-                        <tr class="fw-bold">
-                            <th class="text-start">{{ __('Total', 'renewalplan') }}</th>
-                            {% for type in matrix.types %}
-                                {% set type_filter = type.id ?: type_none %}
-                                <td class="{{ filters.area is empty and filters.type == [type_filter] ? 'bg-primary-lt' : '' }}">
-                                    <a class="text-reset" href="{{ base_url }}?{{ filters|merge({'area': [], 'type': [type_filter], 'status': '', 'page': 1})|url_encode }}">{{ matrix.type_totals[type.id] }}</a>
-                                </td>
-                            {% endfor %}
-                            <td>
-                                <a class="text-reset" href="{{ base_url }}?{{ filters|merge({'area': [], 'type': [], 'status': '', 'page': 1})|url_encode }}">{{ matrix.total }}</a>
-                            </td>
-                        </tr>
-                    </tfoot>
-                </table>
-            </div>
-        </div>
-    {% endif %}
-
-    {# Park per computer type: tick types to add them up (e.g. towers + laptops) #}
-    {% if type_summary.types is not empty %}
-        <div class="card mb-3" data-renewalplan-type-summary data-renewalplan-decimal="{{ decimal_sep }}">
-            <div class="card-header">
-                <h3 class="card-title">
-                    <i class="ti ti-chart-pie me-1"></i>
-                    {{ __('Park by computer type', 'renewalplan') }}
-                </h3>
-                <div class="card-actions small text-muted">
-                    {{ __('Tick types to add them up. Percentages are of the park of each line.', 'renewalplan') }}
-                </div>
-            </div>
-            <div class="table-responsive">
-                <table class="table table-sm table-vcenter card-table mb-0 text-end">
-                    <thead>
-                        <tr>
-                            <th class="w-1"></th>
-                            <th class="text-start">{{ type_label }}</th>
-                            <th>{{ __('Park', 'renewalplan') }}</th>
-                            <th>{{ status_labels['expired'] }}</th>
-                            <th>%</th>
-                            <th>{{ status_labels['soon'] }} <small class="fw-normal">({{ _n('%d month', '%d months', warning_months, 'renewalplan')|format(warning_months) }})</small></th>
-                            <th>%</th>
-                            <th>{{ __('To renew', 'renewalplan') }}</th>
-                            <th>%</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for type in type_summary.types %}
-                            <tr data-renewalplan-type="{{ type.id ?: type_none }}"
-                                data-total="{{ type.total }}" data-expired="{{ type.expired }}"
-                                data-soon="{{ type.soon }}" data-renew="{{ type.renew }}">
-                                <td>
-                                    <input type="checkbox" class="form-check-input m-0" data-renewalplan-type-pick
-                                           aria-label="{{ type.name }}">
-                                </td>
-                                <td class="text-start {{ type.id ? '' : 'text-muted' }}">
-                                    <a class="text-reset" href="{{ base_url }}?{{ filters|merge({'type': [type.id ?: type_none], 'page': 1})|url_encode }}">{{ type.name }}</a>
-                                </td>
-                                <td class="fw-bold">{{ type.total }}</td>
-                                <td class="text-danger">{{ type.expired }}</td>
-                                <td class="text-danger">{{ type.expired_pct }}</td>
-                                <td class="text-warning">{{ type.soon }}</td>
-                                <td class="text-warning">{{ type.soon_pct }}</td>
-                                <td class="text-primary">{{ type.renew }}</td>
-                                <td class="text-primary">{{ type.renew_pct }}</td>
-                            </tr>
-                        {% endfor %}
-                    </tbody>
-                    <tfoot>
-                        <tr class="bg-primary-lt fw-bold d-none" data-renewalplan-type-selection>
-                            <td><i class="ti ti-sum"></i></td>
-                            <td class="text-start">
-                                {{ __('Selection', 'renewalplan') }}
-                                <a href="#" class="ms-2 fw-normal small" data-renewalplan-type-show
-                                   data-base-url="{{ base_url }}">{{ __('Show in the list', 'renewalplan') }}</a>
-                            </td>
-                            <td data-sum="total"></td>
-                            <td class="text-danger" data-sum="expired"></td>
-                            <td class="text-danger" data-pct="expired"></td>
-                            <td class="text-warning" data-sum="soon"></td>
-                            <td class="text-warning" data-pct="soon"></td>
-                            <td class="text-primary" data-sum="renew"></td>
-                            <td class="text-primary" data-pct="renew"></td>
-                        </tr>
-                        <tr class="fw-bold">
-                            <td></td>
-                            <td class="text-start">{{ __('Total', 'renewalplan') }}</td>
-                            <td>{{ type_summary.total.total }}</td>
-                            <td class="text-danger">{{ type_summary.total.expired }}</td>
-                            <td class="text-danger">{{ type_summary.total.expired_pct }}</td>
-                            <td class="text-warning">{{ type_summary.total.soon }}</td>
-                            <td class="text-warning">{{ type_summary.total.soon_pct }}</td>
-                            <td class="text-primary">{{ type_summary.total.renew }}</td>
-                            <td class="text-primary">{{ type_summary.total.renew_pct }}</td>
-                        </tr>
-                    </tfoot>
-                </table>
-            </div>
-        </div>
-    {% endif %}
-
     {# Filters #}
     <form method="get" action="{{ base_url }}" class="card mb-3">
         <div class="card-body">
@@ -352,128 +195,244 @@
         </div>
     </form>
 
-    {# Results #}
-    <div class="card">
-        <div class="card-header d-flex flex-wrap gap-2 align-items-center">
-            <h3 class="card-title me-auto">
-                {{ _n('%d computer', '%d computers', total, 'renewalplan')|format(total) }}
-            </h3>
-            {% if filters.edit %}
-                <a class="btn btn-sm btn-primary" href="{{ base_url }}?{{ filters|merge({'edit': 0})|url_encode }}">
-                    <i class="ti ti-check"></i>
-                    <span>{{ __('Finish editing', 'renewalplan') }}</span>
-                </a>
-            {% else %}
-                <a class="btn btn-sm btn-outline-primary" href="{{ base_url }}?{{ filters|merge({'edit': 1})|url_encode }}">
-                    <i class="ti ti-pencil"></i>
-                    <span>{{ __('Edit table', 'renewalplan') }}</span>
-                </a>
-            {% endif %}
-            {% if review_count > 0 and filters.edit %}
-                <button type="button" class="btn btn-sm btn-outline-danger" data-renewalplan-clear-reviews="{{ update_url }}"
-                        data-renewalplan-error="{{ __('The change could not be saved.', 'renewalplan') }}"
-                        data-renewalplan-confirm-text="{{ __('Remove the renew mark from all computers?', 'renewalplan') }}">
-                    <i class="ti ti-refresh-off"></i>
-                    <span>{{ __('Clear all marks', 'renewalplan') }}</span>
-                </button>
-            {% endif %}
-            {% for status, label in status_labels %}
-                <span class="badge bg-{{ status_colors[status] }} text-{{ status_colors[status] }}-fg">{{ label }}</span>
-            {% endfor %}
-        </div>
+    {# Tabs: list of computers / summaries (same filters) #}
+    <ul class="nav nav-tabs mb-3" role="tablist" data-renewalplan-tabs>
+        <li class="nav-item" role="presentation">
+            <button type="button" class="nav-link active" data-bs-toggle="tab" data-bs-target="#renewalplan-tab-list"
+                    role="tab" aria-controls="renewalplan-tab-list" aria-selected="true" data-renewalplan-tab="list">
+                <i class="ti ti-list me-1"></i>{{ __('List', 'renewalplan') }}
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button type="button" class="nav-link" data-bs-toggle="tab" data-bs-target="#renewalplan-tab-summaries"
+                    role="tab" aria-controls="renewalplan-tab-summaries" aria-selected="false" data-renewalplan-tab="summaries">
+                <i class="ti ti-chart-pie me-1"></i>{{ __('Summaries', 'renewalplan') }}
+            </button>
+        </li>
+    </ul>
 
-        {% if filters.edit and rows is not empty %}
-            <div class="card-body py-2 small text-muted border-bottom bg-primary-lt">
-                <i class="ti ti-pencil me-1"></i>
-                {% if can_edit_any %}
-                    {{ __('Area of use, type, location, user and purchase date can be changed directly in the list; each change is saved at once.', 'renewalplan') }}
-                {% else %}
-                    {{ __('Tick the computers to renew; each change is saved at once.', 'renewalplan') }}
-                {% endif %}
-                <span class="d-none" data-renewalplan-stale>
-                    {{ __('Counters and summary are updated when the page is reloaded.', 'renewalplan') }}
-                    <a href="#" data-renewalplan-reload>{{ __('Reload', 'renewalplan') }}</a>
-                </span>
-            </div>
-        {% endif %}
+    <div class="tab-content">
+        <div class="tab-pane fade show active" id="renewalplan-tab-list" role="tabpanel">
+            {# Results #}
+            <div class="card">
+                <div class="card-header d-flex flex-wrap gap-2 align-items-center">
+                    <h3 class="card-title me-auto">
+                        {{ _n('%d computer', '%d computers', total, 'renewalplan')|format(total) }}
+                    </h3>
+                    {% if filters.edit %}
+                        <a class="btn btn-sm btn-primary" href="{{ base_url }}?{{ filters|merge({'edit': 0})|url_encode }}">
+                            <i class="ti ti-check"></i>
+                            <span>{{ __('Finish editing', 'renewalplan') }}</span>
+                        </a>
+                    {% else %}
+                        <a class="btn btn-sm btn-outline-primary" href="{{ base_url }}?{{ filters|merge({'edit': 1})|url_encode }}">
+                            <i class="ti ti-pencil"></i>
+                            <span>{{ __('Edit table', 'renewalplan') }}</span>
+                        </a>
+                    {% endif %}
+                    {% if review_count > 0 and filters.edit %}
+                        <button type="button" class="btn btn-sm btn-outline-danger" data-renewalplan-clear-reviews="{{ update_url }}"
+                                data-renewalplan-error="{{ __('The change could not be saved.', 'renewalplan') }}"
+                                data-renewalplan-confirm-text="{{ __('Remove the renew mark from all computers?', 'renewalplan') }}">
+                            <i class="ti ti-refresh-off"></i>
+                            <span>{{ __('Clear all marks', 'renewalplan') }}</span>
+                        </button>
+                    {% endif %}
+                    {% for status, label in status_labels %}
+                        <span class="badge bg-{{ status_colors[status] }} text-{{ status_colors[status] }}-fg">{{ label }}</span>
+                    {% endfor %}
+                </div>
 
-        {% if rows is empty %}
-            <div class="card-body text-center text-muted py-5">
-                <i class="ti ti-mood-empty fs-1 d-block mb-2"></i>
-                {{ __('No computer matches these filters.', 'renewalplan') }}
-            </div>
-        {% else %}
-            <div class="table-responsive">
-                <table class="table table-hover table-vcenter card-table mb-0"
-                       data-renewalplan-update-url="{{ update_url }}"
-                       data-renewalplan-error="{{ __('The change could not be saved.', 'renewalplan') }}">
-                    <thead>
-                        <tr>
-                            <th class="text-center" title="{{ __('To renew', 'renewalplan') }}">
-                                <i class="ti ti-refresh"></i>
-                                <span class="visually-hidden">{{ __('To renew', 'renewalplan') }}</span>
-                            </th>
-                            <th>{{ __('Status', 'renewalplan') }}</th>
-                            <th>{{ _self.sort_link(__('Name'), 'name', filters, base_url) }}</th>
-                            <th>{{ _self.sort_link(area_label, 'area', filters, base_url) }}</th>
-                            <th>{{ _self.sort_link(type_label, 'type', filters, base_url) }}</th>
-                            <th>{{ _self.sort_link('Location'|itemtype_name(1), 'location', filters, base_url) }}</th>
-                            <th>{{ __('User') }}</th>
-                            <th>{{ __('Serial number') }}</th>
-                            <th>{{ _self.sort_link(__('Date of purchase'), 'buy_date', filters, base_url) }}</th>
-                            <th>{{ _self.sort_link(__('Renewal date', 'renewalplan'), 'expiry', filters, base_url) }}</th>
-                            <th>{{ __('Remaining', 'renewalplan') }}</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for row in rows %}
-                            {{ include('@renewalplan/renewal_row.html.twig') }}
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-
-            {% if total > page_sizes|first %}
-                <div class="card-footer d-flex flex-wrap align-items-center gap-3">
-                    {% if pages > 1 %}
-                        <span class="text-muted">
-                            {{ __('Page %1$d of %2$d', 'renewalplan')|format(page, pages) }}
+                {% if filters.edit and rows is not empty %}
+                    <div class="card-body py-2 small text-muted border-bottom bg-primary-lt">
+                        <i class="ti ti-pencil me-1"></i>
+                        {% if can_edit_any %}
+                            {{ __('Area of use, type, location, user and purchase date can be changed directly in the list; each change is saved at once.', 'renewalplan') }}
+                        {% else %}
+                            {{ __('Tick the computers to renew; each change is saved at once.', 'renewalplan') }}
+                        {% endif %}
+                        <span class="d-none" data-renewalplan-stale>
+                            {{ __('Counters and summary are updated when the page is reloaded.', 'renewalplan') }}
+                            <a href="#" data-renewalplan-reload>{{ __('Reload', 'renewalplan') }}</a>
                         </span>
-                    {% endif %}
-                    <div class="d-flex align-items-center gap-2 me-auto">
-                        <span class="text-muted">{{ __('Rows per page', 'renewalplan') }}</span>
-                        <div class="btn-group btn-group-sm" role="group" aria-label="{{ __('Rows per page', 'renewalplan') }}">
-                            {% for size in page_sizes %}
-                                <a class="btn {{ filters.limit == size ? 'btn-primary' : 'btn-outline-secondary' }}"
-                                   href="{{ base_url }}?{{ filters|merge({'limit': size, 'page': 1})|url_encode }}"
-                                   {% if filters.limit == size %}aria-current="true"{% endif %}>{{ size }}</a>
-                            {% endfor %}
-                        </div>
                     </div>
-                    {% if pages > 1 %}
-                    <ul class="pagination m-0">
-                        <li class="page-item {{ page <= 1 ? 'disabled' : '' }}">
-                            <a class="page-link" href="{{ base_url }}?{{ filters|merge({'page': page - 1})|url_encode }}">
-                                <i class="ti ti-chevron-left"></i> {{ __('Previous', 'renewalplan') }}
-                            </a>
-                        </li>
-                        <li class="page-item {{ page >= pages ? 'disabled' : '' }}">
-                            <a class="page-link" href="{{ base_url }}?{{ filters|merge({'page': page + 1})|url_encode }}">
-                                {{ __('Next', 'renewalplan') }} <i class="ti ti-chevron-right"></i>
-                            </a>
-                        </li>
-                    </ul>
+                {% endif %}
+
+                {% if rows is empty %}
+                    <div class="card-body text-center text-muted py-5">
+                        <i class="ti ti-mood-empty fs-1 d-block mb-2"></i>
+                        {{ __('No computer matches these filters.', 'renewalplan') }}
+                    </div>
+                {% else %}
+                    <div class="table-responsive">
+                        <table class="table table-hover table-vcenter card-table mb-0"
+                               data-renewalplan-update-url="{{ update_url }}"
+                               data-renewalplan-error="{{ __('The change could not be saved.', 'renewalplan') }}">
+                            <thead>
+                                <tr>
+                                    <th class="text-center" title="{{ __('To renew', 'renewalplan') }}">
+                                        <i class="ti ti-refresh"></i>
+                                        <span class="visually-hidden">{{ __('To renew', 'renewalplan') }}</span>
+                                    </th>
+                                    <th>{{ __('Status', 'renewalplan') }}</th>
+                                    <th>{{ _self.sort_link(__('Name'), 'name', filters, base_url) }}</th>
+                                    <th>{{ _self.sort_link(area_label, 'area', filters, base_url) }}</th>
+                                    <th>{{ _self.sort_link(type_label, 'type', filters, base_url) }}</th>
+                                    <th>{{ _self.sort_link('Location'|itemtype_name(1), 'location', filters, base_url) }}</th>
+                                    <th>{{ __('User') }}</th>
+                                    <th>{{ __('Serial number') }}</th>
+                                    <th>{{ _self.sort_link(__('Date of purchase'), 'buy_date', filters, base_url) }}</th>
+                                    <th>{{ _self.sort_link(__('Renewal date', 'renewalplan'), 'expiry', filters, base_url) }}</th>
+                                    <th>{{ __('Remaining', 'renewalplan') }}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for row in rows %}
+                                    {{ include('@renewalplan/renewal_row.html.twig') }}
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    {% if total > page_sizes|first %}
+                        <div class="card-footer d-flex flex-wrap align-items-center gap-3">
+                            {% if pages > 1 %}
+                                <span class="text-muted">
+                                    {{ __('Page %1$d of %2$d', 'renewalplan')|format(page, pages) }}
+                                </span>
+                            {% endif %}
+                            <div class="d-flex align-items-center gap-2 me-auto">
+                                <span class="text-muted">{{ __('Rows per page', 'renewalplan') }}</span>
+                                <div class="btn-group btn-group-sm" role="group" aria-label="{{ __('Rows per page', 'renewalplan') }}">
+                                    {% for size in page_sizes %}
+                                        <a class="btn {{ filters.limit == size ? 'btn-primary' : 'btn-outline-secondary' }}"
+                                           href="{{ base_url }}?{{ filters|merge({'limit': size, 'page': 1})|url_encode }}"
+                                           {% if filters.limit == size %}aria-current="true"{% endif %}>{{ size }}</a>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            {% if pages > 1 %}
+                            <ul class="pagination m-0">
+                                <li class="page-item {{ page <= 1 ? 'disabled' : '' }}">
+                                    <a class="page-link" href="{{ base_url }}?{{ filters|merge({'page': page - 1})|url_encode }}">
+                                        <i class="ti ti-chevron-left"></i> {{ __('Previous', 'renewalplan') }}
+                                    </a>
+                                </li>
+                                <li class="page-item {{ page >= pages ? 'disabled' : '' }}">
+                                    <a class="page-link" href="{{ base_url }}?{{ filters|merge({'page': page + 1})|url_encode }}">
+                                        {{ __('Next', 'renewalplan') }} <i class="ti ti-chevron-right"></i>
+                                    </a>
+                                </li>
+                            </ul>
+                            {% endif %}
+                        </div>
                     {% endif %}
+                {% endif %}
+            </div>
+
+            {% if can_mass_assign %}
+                <div class="alert alert-info mt-3">
+                    <i class="ti ti-bulb me-1"></i>
+                    {{ __('To assign the area of use to many computers at once, go to the computer list, select them and use Actions > "Assign area of use". The "Area of use" column can be added to that list.', 'renewalplan') }}
+                    <a href="{{ computers_url }}" class="alert-link ms-1">{{ __('Go to computers', 'renewalplan') }}</a>
                 </div>
             {% endif %}
-        {% endif %}
-    </div>
-
-{% if can_mass_assign %}
-        <div class="alert alert-info mt-3">
-            <i class="ti ti-bulb me-1"></i>
-            {{ __('To assign the area of use to many computers at once, go to the computer list, select them and use Actions > "Assign area of use". The "Area of use" column can be added to that list.', 'renewalplan') }}
-            <a href="{{ computers_url }}" class="alert-link ms-1">{{ __('Go to computers', 'renewalplan') }}</a>
         </div>
-    {% endif %}
+
+        <div class="tab-pane fade" id="renewalplan-tab-summaries" role="tabpanel">
+            {# Summary: computers per area of use (rows) and computer type (columns) #}
+            {% if matrix.total > 0 %}
+                <div class="card mb-3">
+                    <div class="card-header">
+                        <h3 class="card-title">
+                            <i class="ti ti-table me-1"></i>
+                            {{ __('Summary by area and type', 'renewalplan') }}
+                        </h3>
+                        <div class="card-actions small text-muted d-flex flex-wrap align-items-center gap-2">
+                            <span class="badge bg-danger text-danger-fg">{{ status_labels['expired'] }}</span>
+                            <span class="badge bg-warning text-warning-fg">{{ status_labels['soon'] }}</span>
+                            {{ __('Click a number to filter the list.', 'renewalplan') }}
+                            {{ include('@renewalplan/pdf_menu.html.twig', {report: 'matrix'}) }}
+                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-vcenter card-table mb-0 text-center">
+                            <thead>
+                                <tr>
+                                    <th class="text-start">{{ area_label }} \ {{ type_label }}</th>
+                                    {% for type in matrix.types %}
+                                        <th>{{ type.name }}</th>
+                                    {% endfor %}
+                                    <th>{{ __('Total', 'renewalplan') }}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for area in matrix.areas %}
+                                    {% set area_filter = area.id ?: area_none %}
+                                    <tr>
+                                        <th class="text-start {{ area.id ? '' : 'text-muted' }}">{{ area.name }}</th>
+                                        {% for type in matrix.types %}
+                                            {% set type_filter = type.id ?: type_none %}
+                                            {% set cell = matrix.cells[area.id][type.id] ?? null %}
+                                            {% set selected = filters.area == [area_filter] and filters.type == [type_filter] %}
+                                            <td class="{{ selected ? 'bg-primary-lt' : '' }}">
+                                                {% if cell %}
+                                                    <a data-renewalplan-to-list class="fw-bold fs-3 text-reset" href="{{ base_url }}?{{ filters|merge({'area': [area_filter], 'type': [type_filter], 'status': '', 'page': 1})|url_encode }}">{{ cell.total }}</a>
+                                                    <div class="small">
+                                                        {% if cell.expired %}
+                                                            <a data-renewalplan-to-list class="badge bg-danger text-danger-fg" href="{{ base_url }}?{{ filters|merge({'area': [area_filter], 'type': [type_filter], 'status': 'expired', 'page': 1})|url_encode }}">{{ cell.expired }}</a>
+                                                        {% endif %}
+                                                        {% if cell.soon %}
+                                                            <a data-renewalplan-to-list class="badge bg-warning text-warning-fg" href="{{ base_url }}?{{ filters|merge({'area': [area_filter], 'type': [type_filter], 'status': 'soon', 'page': 1})|url_encode }}">{{ cell.soon }}</a>
+                                                        {% endif %}
+                                                    </div>
+                                                {% else %}
+                                                    <span class="text-muted">·</span>
+                                                {% endif %}
+                                            </td>
+                                        {% endfor %}
+                                        <td class="fw-bold {{ filters.area == [area_filter] and filters.type is empty ? 'bg-primary-lt' : '' }}">
+                                            <a data-renewalplan-to-list class="text-reset" href="{{ base_url }}?{{ filters|merge({'area': [area_filter], 'type': [], 'status': '', 'page': 1})|url_encode }}">{{ matrix.area_totals[area.id] }}</a>
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                            <tfoot>
+                                <tr class="fw-bold">
+                                    <th class="text-start">{{ __('Total', 'renewalplan') }}</th>
+                                    {% for type in matrix.types %}
+                                        {% set type_filter = type.id ?: type_none %}
+                                        <td class="{{ filters.area is empty and filters.type == [type_filter] ? 'bg-primary-lt' : '' }}">
+                                            <a data-renewalplan-to-list class="text-reset" href="{{ base_url }}?{{ filters|merge({'area': [], 'type': [type_filter], 'status': '', 'page': 1})|url_encode }}">{{ matrix.type_totals[type.id] }}</a>
+                                        </td>
+                                    {% endfor %}
+                                    <td>
+                                        <a data-renewalplan-to-list class="text-reset" href="{{ base_url }}?{{ filters|merge({'area': [], 'type': [], 'status': '', 'page': 1})|url_encode }}">{{ matrix.total }}</a>
+                                    </td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+            {% endif %}
+
+            {{ include('@renewalplan/summary_box.html.twig', {
+                group: 'type',
+                summary: type_summary,
+                title: __('Park by computer type', 'renewalplan'),
+                icon: 'ti ti-device-desktop',
+                label: type_label,
+                none_id: type_none,
+            }) }}
+
+            {{ include('@renewalplan/summary_box.html.twig', {
+                group: 'area',
+                summary: area_summary,
+                title: __('Park by area of use', 'renewalplan'),
+                icon: 'ti ti-building-factory-2',
+                label: area_label,
+                none_id: area_none,
+            }) }}
+        </div>
+    </div>
 </div>

@@ -1,0 +1,29 @@
+{#
+ # -------------------------------------------------------------------------
+ # Renewal Plan plugin for GLPI
+ # -------------------------------------------------------------------------
+ # MIT License - see LICENSE file.
+ # -------------------------------------------------------------------------
+ #
+ # PDF menu of a box of the "Summaries" tab.
+ # Variables: report ('matrix', 'type' or 'area'), plus the dashboard ones.
+ # The ticked lines of the box are added to the link by public/js/renewalplan.js.
+ #}
+
+<div class="dropdown">
+    <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown"
+            aria-expanded="false" title="{{ __('Print (PDF)', 'renewalplan') }}">
+        <i class="ti ti-file-type-pdf"></i>
+        <span class="ms-1">PDF</span>
+    </button>
+    <ul class="dropdown-menu dropdown-menu-end">
+        {% for option in pdf_options %}
+            <li>
+                <a class="dropdown-item" target="_blank" rel="noopener" data-renewalplan-summary-pdf
+                   href="{{ base_url }}?{{ filters|merge({'export': 'pdf', 'report': report, 'format': option.format, 'orientation': option.orientation})|url_encode }}">
+                    <i class="{{ option.icon }} me-2"></i>{{ option.label }}
+                </a>
+            </li>
+        {% endfor %}
+    </ul>
+</div>
