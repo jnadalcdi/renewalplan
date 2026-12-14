@@ -1583,7 +1583,7 @@ final class Renewal extends CommonGLPI
      *
      * @param array<int, string> $columns report columns
      *
-     * @return array{0: string, 1: int} HTML and number of computers
+     * @return array{0: string, 1: int, 2: array<int, string>} HTML of the top, number of computers, HTML of each block
      */
     private static function getListPdfSection(array $filters, array $columns, string $group = ''): array
     {
@@ -1624,44 +1624,47 @@ final class Renewal extends CommonGLPI
             $html .= '<p><b>' . htmlescape(__('Blocks by', 'renewalplan')) . ':</b> ' . htmlescape($groups[$group]) . '</p>';
         }
 
-        // One table per block (one block without title if not split)
+        // One table per block (one block without title if not split). The
+        // title is in the table header: repeated if a block is longer than a page.
+        $blocks = [];
         foreach (self::groupRows($data['rows'], $group) as $block) {
-            // A block starts on the next page if it does not fit in what is
-            // left of this one (nobr), with its title in the table header so
-            // it moves with it (and is repeated if the block is longer than a page)
             $titled = $block['label'] !== '';
-            $html  .= '<table border="1" cellpadding="2"' . ($titled ? ' nobr="true"' : '') . '><thead>';
+            $table  = '<table border="1" cellpadding="2"><thead>';
             if ($titled) {
-                $html .= '<tr style="background-color:#c9d8ee;"><th colspan="' . count($columns) . '" width="100%">'
+                $table .= '<tr style="background-color:#c9d8ee;"><th colspan="' . count($columns) . '" width="100%">'
                     . '<b>' . htmlescape($block['label']) . '</b> ('
                     . htmlescape(sprintf(_n('%d computer', '%d computers', count($block['rows']), 'renewalplan'), count($block['rows'])))
                     . ')</th></tr>';
             }
-            $html .= '<tr style="background-color:#dee2e6;font-weight:bold;">';
+            $table .= '<tr style="background-color:#dee2e6;font-weight:bold;">';
             foreach ($columns as $column) {
-                $html .= '<th width="' . $column['width'] . '%">' . htmlescape($column['label']) . '</th>';
+                $table .= '<th width="' . $column['width'] . '%">' . htmlescape($column['label']) . '</th>';
             }
-            $html .= '</tr></thead><tbody>';
+            $table .= '</tr></thead><tbody>';
 
             foreach ($block['rows'] as $row) {
-                $html .= '<tr style="background-color:' . ($row['review'] ? self::RENEW_HIGHLIGHT : $backgrounds[$row['status']]) . ';">';
+                $table .= '<tr style="background-color:' . ($row['review'] ? self::RENEW_HIGHLIGHT : $backgrounds[$row['status']]) . ';">';
                 foreach ($columns as $key => $column) {
-                    $html .= '<td width="' . $column['width'] . '%"' . ($key === 'review' ? ' align="center"' : '')
+                    $table .= '<td width="' . $column['width'] . '%"' . ($key === 'review' ? ' align="center"' : '')
                         . '>' . self::getReportPdfCell($row, $key, $labels) . '</td>';
                 }
-                $html .= '</tr>';
+                $table .= '</tr>';
             }
-            $html .= '</tbody></table><br>';
+            $table .= '</tbody></table>';
+            $blocks[] = $table;
         }
 
-        return [$html, $data['total']];
+        return [$html, $data['total'], $blocks];
     }
 
     /**
      * Render HTML to a PDF with GLPI's PDF engine (GLPIPDF / TCPDF, user's
-     * PDF font), shown in the browser.
+     * PDF font), shown in the browser. Then the blocks, each one whole on a
+     * page when it fits.
+     *
+     * @param array<int, string> $blocks
      */
-    private static function makePdfResponse(string $html, string $title, string $slug, string $orientation, string $format, int $count): Response
+    private static function makePdfResponse(string $html, string $title, string $slug, string $orientation, string $format, int $count, array $blocks = []): Response
     {
         $orientation = in_array($orientation, self::PDF_ORIENTATIONS, true) ? $orientation : 'L';
         $format      = in_array($format, self::PDF_FORMATS, true) ? $format : 'A4';
@@ -1681,6 +1684,26 @@ final class Renewal extends CommonGLPI
             $title,
         );
         $pdf->writeHTML($html, true, false, true);
+
+        // Blocks kept whole: one that does not fit in what is left of the
+        // page is written again at the top of the next one (unless it is
+        // already at the top: longer than a page, it has to be split).
+        // A space between blocks.
+        foreach ($blocks as $block) {
+            $top = $pdf->getMargins()['top'];
+            $pdf->startTransaction();
+            $page    = $pdf->getPage();
+            $at_top  = $pdf->GetY() <= $top + 1;
+            $pdf->writeHTML($block, true, false, true);
+            if ($pdf->getPage() > $page && !$at_top) {
+                $pdf = $pdf->rollbackTransaction(true);
+                $pdf->AddPage();
+                $pdf->writeHTML($block, true, false, true);
+            } else {
+                $pdf->commitTransaction();
+            }
+            $pdf->Ln(6);
+        }
 
         $filename = sprintf('%s-%s-%s.pdf', $slug, date('Y-m-d'), strtolower($format . $orientation));
 
@@ -1874,16 +1897,17 @@ final class Renewal extends CommonGLPI
             return self::getSummaryPdfResponse($saved);
         }
 
-        [$html, $count] = self::getListPdfSection($filters, $saved['columns'], $saved['group_by']);
+        [$html, $count, $blocks] = self::getListPdfSection($filters, $saved['columns'], $saved['group_by']);
         $printed        = '<p>' . htmlescape(sprintf(__('Printed on %s', 'renewalplan'), Html::convDateTime(date('Y-m-d H:i:s')))) . '</p>';
 
         return self::makePdfResponse(
-            $printed . $html,
+            $printed . $html . ($saved['group_by'] !== '' ? '' : implode('', $blocks)),
             $saved['name'],
             self::getFileSlug($saved['name']),
             $saved['orientation'],
             $saved['format'],
             $count,
+            $saved['group_by'] !== '' ? $blocks : [],
         );
     }
 
