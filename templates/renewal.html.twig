@@ -369,6 +369,34 @@
                     <h3 class="card-title me-auto">
                         {{ _n('%d computer', '%d computers', total, 'renewalplan')|format(total) }}
                     </h3>
+                    {# Columns of the list, saved for the user #}
+                    <div class="dropdown">
+                        <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown"
+                                data-bs-auto-close="outside" aria-expanded="false">
+                            <i class="ti ti-columns"></i>
+                            <span>{{ __('Columns', 'renewalplan') }}</span>
+                        </button>
+                        <form class="dropdown-menu dropdown-menu-end p-3" style="min-width: 16rem" data-renewalplan-list-columns="{{ filters_url }}"
+                              data-error="{{ __('The change could not be saved.', 'renewalplan') }}"
+                              data-empty="{{ __('Tick at least one column.', 'renewalplan') }}">
+                            <div class="small text-muted mb-2">{{ __('Columns of the list ("To renew" and "Name" are always shown):', 'renewalplan') }}</div>
+                            {% for key, label in list_column_labels %}
+                                <label class="form-check mb-1">
+                                    <input type="checkbox" class="form-check-input" name="columns[]" value="{{ key }}"
+                                           {{ key in list_columns ? 'checked' }}>
+                                    <span class="form-check-label">{{ label }}</span>
+                                </label>
+                            {% endfor %}
+                            <div class="d-flex gap-2 mt-2">
+                                <button type="submit" class="btn btn-sm btn-primary">
+                                    <i class="ti ti-device-floppy me-1"></i>{{ __('Save', 'renewalplan') }}
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" data-renewalplan-list-columns-reset>
+                                    {{ __('Reset', 'renewalplan') }}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
                     {% if filters.edit %}
                         <a class="btn btn-sm btn-primary" href="{{ base_url }}?{{ filters|merge({'edit': 0})|url_encode }}">
                             <i class="ti ti-check"></i>
@@ -421,17 +449,21 @@
                             <thead>
                                 <tr>
                                     <th class="text-center">{{ _self.sort_link(__('To renew', 'renewalplan'), 'review', filters, base_url, sort_links, 'ti ti-refresh') }}</th>
-                                    <th>{{ _self.sort_link(__('Status', 'renewalplan'), 'status', filters, base_url, sort_links) }}</th>
+                                    {# Columns chosen by the user ("Columns" menu); "Name" always #}
+                                    {% set sortable = ['status', 'area', 'type', 'location', 'user', 'serial', 'buy_date', 'age', 'expiry'] %}
+                                    {% if 'status' in list_columns %}
+                                        <th>{{ _self.sort_link(list_column_labels.status, 'status', filters, base_url, sort_links) }}</th>
+                                    {% endif %}
                                     <th>{{ _self.sort_link(__('Name'), 'name', filters, base_url, sort_links) }}</th>
-                                    <th>{{ _self.sort_link(area_label, 'area', filters, base_url, sort_links) }}</th>
-                                    <th>{{ _self.sort_link(type_label, 'type', filters, base_url, sort_links) }}</th>
-                                    <th>{{ _self.sort_link('Location'|itemtype_name(1), 'location', filters, base_url, sort_links) }}</th>
-                                    <th>{{ _self.sort_link(__('User'), 'user', filters, base_url, sort_links) }}</th>
-                                    <th>{{ _self.sort_link(__('Serial number'), 'serial', filters, base_url, sort_links) }}</th>
-                                    <th>{{ _self.sort_link(__('Date of purchase'), 'buy_date', filters, base_url, sort_links) }}</th>
-                                    <th class="text-end">{{ _self.sort_link(__('Age (years)', 'renewalplan'), 'age', filters, base_url, sort_links) }}</th>
-                                    <th>{{ _self.sort_link(__('Renewal date', 'renewalplan'), 'expiry', filters, base_url, sort_links) }}</th>
-                                    <th>{{ __('Remaining', 'renewalplan') }}</th>
+                                    {% for key in list_columns|filter(key => key != 'status') %}
+                                        <th class="{{ key in ['age', 'renewal_years'] ? 'text-end' }}">
+                                            {% if key in sortable %}
+                                                {{ _self.sort_link(list_column_labels[key], key, filters, base_url, sort_links) }}
+                                            {% else %}
+                                                {{ list_column_labels[key] }}
+                                            {% endif %}
+                                        </th>
+                                    {% endfor %}
                                 </tr>
                             </thead>
                             <tbody>

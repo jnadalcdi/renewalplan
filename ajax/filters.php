@@ -33,6 +33,7 @@
 
 use GlpiPlugin\Renewalplan\Renewal;
 use GlpiPlugin\Renewalplan\SavedFilter;
+use GlpiPlugin\Renewalplan\UserPreference;
 use Symfony\Component\HttpFoundation\JsonResponse;
 
 // Saved filters of the renewal plan (buttons above the filters): save the
@@ -75,6 +76,12 @@ switch ($action) {
         $error = SavedFilter::rename($id, is_string($_POST['name'] ?? null) ? $_POST['name'] : '');
 
         return $error === null ? new JsonResponse(['ok' => true]) : new JsonResponse(['error' => $error], 422);
+
+    case 'list_columns':
+        // Columns of the list of the current user; none = default ones
+        return UserPreference::saveListColumns(array_values(array_filter((array) ($_POST['columns'] ?? []), 'is_string')))
+            ? new JsonResponse(['ok' => true])
+            : new JsonResponse(['error' => $failed], 422);
 
     case 'delete':
         return SavedFilter::deleteManageable($id)

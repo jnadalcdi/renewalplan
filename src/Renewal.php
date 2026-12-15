@@ -1001,6 +1001,7 @@ final class Renewal extends CommonGLPI
             'sort_levels'      => self::getSortLevelsForForm($filters['sort']),
             'report_columns'   => self::getReportColumns(),
             'default_columns'  => self::DEFAULT_REPORT_COLUMNS,
+            'list_column_labels' => self::getListColumns(),
             'report_groups'    => self::getReportGroups(),
             'saved_filters'    => self::getSavedFiltersForDisplay($filters),
             'saved_reports'    => self::getSavedReportsForDisplay($summary),
@@ -1027,6 +1028,34 @@ final class Renewal extends CommonGLPI
      *
      * @return array<string, mixed>
      */
+    /**
+     * Columns of the list that each user can show or hide ("Columns" menu),
+     * in their order. "To renew" and "Name" are always shown.
+     *
+     * @return array<string, string>
+     */
+    public static function getListColumns(): array
+    {
+        return [
+            'status'        => __('Status', 'renewalplan'),
+            'state'         => __('Computer status', 'renewalplan'),
+            'area'          => Area::getTypeName(1),
+            'renewal_years' => __('Renewal period (years)', 'renewalplan'),
+            'type'          => ComputerType::getTypeName(1),
+            'location'      => Location::getTypeName(1),
+            'user'          => __('User'),
+            'serial'        => __('Serial number'),
+            'otherserial'   => __('Inventory number'),
+            'buy_date'      => __('Date of purchase'),
+            'age'           => __('Age (years)', 'renewalplan'),
+            'expiry'        => __('Renewal date', 'renewalplan'),
+            'remaining'     => __('Remaining', 'renewalplan'),
+        ];
+    }
+
+    /** Columns of the list shown until the user chooses others. */
+    public const DEFAULT_LIST_COLUMNS = ['status', 'area', 'type', 'location', 'user', 'serial', 'buy_date', 'age', 'expiry', 'remaining'];
+
     private static function getRowContext(): array
     {
         $types = [];
@@ -1042,6 +1071,8 @@ final class Renewal extends CommonGLPI
             'status_labels' => self::getStatusLabels(),
             'status_colors' => self::getStatusColors(),
             'status_icons'  => self::getStatusIcons(),
+            // Columns shown by the current user (also for a row redrawn after an edit)
+            'list_columns'  => UserPreference::getListColumns(),
         ];
     }
 

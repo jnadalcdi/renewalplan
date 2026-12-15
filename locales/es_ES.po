@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: renewalplan 0.24.0\n"
+"Project-Id-Version: renewalplan 0.25.0\n"
 "Language: es_ES\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -718,3 +718,6 @@ msgstr "Próximo vencimiento"
 
 msgid "One line per software with all its licenses. All licenses: the filters of the list do not apply here. Click a software to see its licenses in the list."
 msgstr "Una línea por software con todas sus licencias. Todas las licencias: los filtros de la lista no se aplican aquí. Pulsa un software para ver sus licencias en la lista."
+
+msgid "Columns of the list (\"To renew\" and \"Name\" are always shown):"
+msgstr "Columnas de la lista («Renovar» y «Nombre» se muestran siempre):"

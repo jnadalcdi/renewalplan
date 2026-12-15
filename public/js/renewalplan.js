@@ -350,6 +350,35 @@ document.addEventListener('click', (event) => {
     }
 });
 
+// Columns of the list ("Columns" menu), saved for the user
+$(() => {
+    const form = document.querySelector('[data-renewalplan-list-columns]');
+    if (!form) {
+        return;
+    }
+    const save = (columns) => $.ajax({
+        url: form.dataset.renewalplanListColumns,
+        type: 'POST',
+        dataType: 'json',
+        data: {action: 'list_columns', columns},
+    }).done(() => {
+        window.location.reload();
+    }).fail((xhr) => {
+        showRenewalplanError(xhr.responseJSON?.error || form.dataset.error);
+    });
+
+    form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const columns = [...form.querySelectorAll('input[name="columns[]"]:checked')].map((input) => input.value);
+        if (columns.length === 0) {
+            showRenewalplanError(form.dataset.empty);
+            return;
+        }
+        save(columns);
+    });
+    form.querySelector('[data-renewalplan-list-columns-reset]').addEventListener('click', () => save([]));
+});
+
 // Saved filters: save the current filters under a name, delete, open by default
 $(() => {
     const bar = document.querySelector('[data-renewalplan-saved-filters]');

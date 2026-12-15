@@ -38,7 +38,7 @@ use Session;
 
 /**
  * Preferences of a user in the renewal plan (one row per user): the saved
- * filter that opens by default. (The report_columns field of 0.14–0.19 is
+ * filter that opens by default and the columns of the list. (The report_columns field of 0.14–0.19 is
  * no longer used: the columns belong to the saved reports.)
  */
 final class UserPreference extends CommonDBTM
@@ -91,6 +91,44 @@ final class UserPreference extends CommonDBTM
         );
     }
 
+    /**
+     * Columns of the list chosen by the current user, in the list order;
+     * the default ones if none chosen.
+     *
+     * @return array<int, string>
+     */
+    public static function getListColumns(): array
+    {
+        $pref = new self();
+        if ($pref->getFromDBByCrit(['users_id' => Session::getLoginUserID()])) {
+            $columns = json_decode((string) ($pref->fields['list_columns'] ?? ''), true);
+            if (is_array($columns)) {
+                $columns = array_values(array_intersect(array_keys(Renewal::getListColumns()), $columns));
+                if ($columns !== []) {
+                    return $columns;
+                }
+            }
+        }
+
+        return Renewal::DEFAULT_LIST_COLUMNS;
+    }
+
+    /**
+     * Save the columns of the list of the current user; none = default ones.
+     *
+     * @param array<int, mixed> $columns
+     */
+    public static function saveListColumns(array $columns): bool
+    {
+        $value = json_encode(array_values(array_intersect(array_keys(Renewal::getListColumns()), $columns)));
+        $pref  = self::getRow();
+
+        return $pref !== null && (
+            ($pref->fields['list_columns'] ?? null) === $value
+            || $pref->update(['id' => $pref->getID(), 'list_columns' => $value])
+        );
+    }
+
     public static function install(): void
     {
         /** @var \DBmysql $DB */
@@ -106,6 +144,10 @@ final class UserPreference extends CommonDBTM
                     . " NOT NULL DEFAULT '0' AFTER `report_columns`, ADD KEY `$fk` (`$fk`)",
                 );
             }
+            // 0.25.0: columns of the list
+            if (!$DB->fieldExists($table, 'list_columns', false)) {
+                $DB->doQuery("ALTER TABLE `$table` ADD `list_columns` text AFTER `report_columns`");
+            }
 
             return;
         }
@@ -116,6 +158,7 @@ final class UserPreference extends CommonDBTM
                 `id` int {$sign} NOT NULL AUTO_INCREMENT,
                 `users_id` int {$sign} NOT NULL DEFAULT '0',
                 `report_columns` text,
+                `list_columns` text,
                 `$fk` int {$sign} NOT NULL DEFAULT '0',
                 `date_mod` timestamp NULL DEFAULT NULL,
                 `date_creation` timestamp NULL DEFAULT NULL,

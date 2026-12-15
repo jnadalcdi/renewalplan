@@ -19,6 +19,7 @@
             <i class="ti ti-refresh text-primary" aria-label="{{ __('To renew', 'renewalplan') }}"></i>
         {% endif %}
     </td>
+    {% if 'status' in list_columns %}
     <td class="text-nowrap">
         <span class="badge bg-{{ color }} text-{{ color }}-fg">
             <i class="{{ status_icons[row.status] }}"></i>
@@ -28,12 +29,17 @@
             <div class="small text-muted">{{ row.missing }}</div>
         {% endif %}
     </td>
+    {% endif %}
     <td>
         <a href="{{ row.url }}" class="fw-bold">{{ row.name ?: ('(' ~ row.id ~ ')') }}</a>
-        {% if row.state %}
+        {% if row.state and 'state' not in list_columns %}
             <div class="small text-muted">{{ row.state }}</div>
         {% endif %}
     </td>
+    {% if 'state' in list_columns %}
+        <td>{{ row.state }}</td>
+    {% endif %}
+    {% if 'area' in list_columns %}
     <td class="{{ row.area_id ? '' : 'text-muted' }}">
         {% if row.can_edit %}
             <select class="form-select form-select-sm" style="min-width: 9rem"
@@ -47,6 +53,11 @@
             {{ row.area }}
         {% endif %}
     </td>
+    {% endif %}
+    {% if 'renewal_years' in list_columns %}
+        <td class="text-end">{{ row.renewal_years ?? '—' }}</td>
+    {% endif %}
+    {% if 'type' in list_columns %}
     <td class="{{ row.type_id ? '' : 'text-muted' }}">
         {% if row.can_edit %}
             <select class="form-select form-select-sm" style="min-width: 8rem"
@@ -60,6 +71,8 @@
             {{ row.type }}
         {% endif %}
     </td>
+    {% endif %}
+    {% if 'location' in list_columns %}
     <td style="min-width: 12rem">
         {% if row.can_edit %}
             {{ row.location_select|raw }}
@@ -67,6 +80,8 @@
             {{ row.location }}
         {% endif %}
     </td>
+    {% endif %}
+    {% if 'user' in list_columns %}
     <td style="min-width: 12rem">
         {% if row.can_edit %}
             {{ row.user_select|raw }}
@@ -74,7 +89,14 @@
             {{ row.user }}
         {% endif %}
     </td>
-    <td>{{ row.serial }}</td>
+    {% endif %}
+    {% if 'serial' in list_columns %}
+        <td>{{ row.serial }}</td>
+    {% endif %}
+    {% if 'otherserial' in list_columns %}
+        <td>{{ row.otherserial }}</td>
+    {% endif %}
+    {% if 'buy_date' in list_columns %}
     <td class="text-nowrap">
         {% if row.can_edit_buy_date %}
             <input type="date" class="form-control form-control-sm" style="width: 9.5rem"
@@ -85,7 +107,14 @@
             {{ row.buy_date_display ?: '—' }}
         {% endif %}
     </td>
-    <td class="text-end">{{ row.age ?? '—' }}</td>
-    <td class="text-nowrap fw-bold">{{ row.expiry_display ?: '—' }}</td>
-    <td class="text-nowrap">{{ row.remaining }}</td>
+    {% endif %}
+    {% if 'age' in list_columns %}
+        <td class="text-end">{{ row.age ?? '—' }}</td>
+    {% endif %}
+    {% if 'expiry' in list_columns %}
+        <td class="text-nowrap fw-bold">{{ row.expiry_display ?: '—' }}</td>
+    {% endif %}
+    {% if 'remaining' in list_columns %}
+        <td class="text-nowrap">{{ row.remaining }}</td>
+    {% endif %}
 </tr>
