@@ -498,6 +498,15 @@ $(() => {
         });
         modal.addEventListener('shown.bs.modal', () => form.elements.name.focus());
 
+        // List report: tick the default columns again
+        form.querySelector('[data-renewalplan-report-columns-reset]')?.addEventListener('click', () => {
+            try {
+                checkAll(form, 'columns[]', JSON.parse(form.dataset.defaultColumns || '[]'));
+            } catch (e) {
+                // keep the current choice
+            }
+        });
+
         form.addEventListener('submit', (event) => {
             event.preventDefault();
             const data = {

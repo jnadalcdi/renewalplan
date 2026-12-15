@@ -403,8 +403,9 @@
                                 <button type="submit" class="btn btn-sm btn-primary">
                                     <i class="ti ti-device-floppy me-1"></i>{{ __('Save', 'renewalplan') }}
                                 </button>
-                                <button type="button" class="btn btn-sm btn-outline-secondary" data-renewalplan-list-columns-reset>
-                                    {{ __('Reset', 'renewalplan') }}
+                                <button type="button" class="btn btn-sm btn-outline-secondary" data-renewalplan-list-columns-reset
+                                        title="{{ __('Show the default columns again', 'renewalplan') }}">
+                                    <i class="ti ti-restore me-1"></i>{{ __('Restore defaults', 'renewalplan') }}
                                 </button>
                             </div>
                         </form>
@@ -683,7 +684,13 @@
                         </select>
                         <div class="form-hint">{{ __('Each block has its title, its number of computers and its own table, in the PDF and the CSV.', 'renewalplan') }}</div>
                     </div>
-                    <div class="form-label">{{ __('Columns', 'renewalplan') }}</div>
+                    <div class="d-flex align-items-center mb-2">
+                        <div class="form-label mb-0 me-auto">{{ __('Columns', 'renewalplan') }}</div>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-renewalplan-report-columns-reset
+                                title="{{ __('Tick the default columns again', 'renewalplan') }}">
+                            <i class="ti ti-restore me-1"></i>{{ __('Restore defaults', 'renewalplan') }}
+                        </button>
+                    </div>
                     <div class="row">
                         {% for key, column in report_columns %}
                             <div class="col-6">
