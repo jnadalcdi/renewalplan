@@ -35,6 +35,7 @@ namespace GlpiPlugin\Renewalplan;
 
 use CommonGLPI;
 use Computer;
+use ComputerModel;
 use ComputerType;
 use DateTimeImmutable;
 use DbUtils;
@@ -43,6 +44,8 @@ use Glpi\Application\View\TemplateRenderer;
 use Html;
 use Infocom;
 use Location;
+use Manufacturer;
+use OperatingSystem;
 use RuntimeException;
 use Session;
 use User;
@@ -691,6 +694,8 @@ final class Renewal extends CommonGLPI
                 'glpi_infocoms.buy_date',
                 'glpi_computers.computertypes_id',
                 'glpi_computertypes.name AS type',
+                'glpi_manufacturers.name AS manufacturer',
+                'glpi_computermodels.name AS model',
                 "$areas.id AS area_id",
                 "$areas.name AS area",
                 "$areas.renewal_years AS area_years",
@@ -709,12 +714,44 @@ final class Renewal extends CommonGLPI
                     ['AND' => ['glpi_infocoms.itemtype' => Computer::class]],
                 ]],
                 'glpi_computertypes' => ['ON' => ['glpi_computertypes' => 'id', 'glpi_computers' => 'computertypes_id']],
+                'glpi_manufacturers' => ['ON' => ['glpi_manufacturers' => 'id', 'glpi_computers' => 'manufacturers_id']],
+                'glpi_computermodels' => ['ON' => ['glpi_computermodels' => 'id', 'glpi_computers' => 'computermodels_id']],
                 $links               => ['ON' => [$links => 'computers_id', 'glpi_computers' => 'id']],
                 $areas               => ['ON' => [$areas => 'id', $links => $fk]],
                 $marks               => ['ON' => [$marks => 'computers_id', 'glpi_computers' => 'id']],
             ],
             'WHERE'     => $where,
         ]);
+
+        // Operating system of each computer ("name version"; the first one if several)
+        $systems = [];
+        foreach (
+            $DB->request([
+                'SELECT'    => [
+                    'glpi_items_operatingsystems.items_id',
+                    'glpi_operatingsystems.name AS os',
+                    'glpi_operatingsystemversions.name AS version',
+                ],
+                'FROM'      => 'glpi_items_operatingsystems',
+                'LEFT JOIN' => [
+                    'glpi_operatingsystems'        => ['ON' => [
+                        'glpi_operatingsystems'       => 'id',
+                        'glpi_items_operatingsystems' => 'operatingsystems_id',
+                    ]],
+                    'glpi_operatingsystemversions' => ['ON' => [
+                        'glpi_operatingsystemversions' => 'id',
+                        'glpi_items_operatingsystems'  => 'operatingsystemversions_id',
+                    ]],
+                ],
+                'WHERE'     => [
+                    'glpi_items_operatingsystems.itemtype'   => Computer::class,
+                    'glpi_items_operatingsystems.is_deleted' => 0,
+                ],
+                'ORDER'     => ['glpi_items_operatingsystems.id'],
+            ]) as $os
+        ) {
+            $systems[(int) $os['items_id']] ??= trim(($os['os'] ?? '') . ' ' . ($os['version'] ?? ''));
+        }
 
         $today          = new DateTimeImmutable('today');
         $warning_months = (int) Config::getValues()['warning_months'];
@@ -759,6 +796,9 @@ final class Renewal extends CommonGLPI
                 'area'          => $area_id > 0 ? (string) $data['area'] : $no_area,
                 'type_id'       => $type_id,
                 'type'          => $type_id > 0 ? (string) $data['type'] : $no_type,
+                'manufacturer'  => (string) ($data['manufacturer'] ?? ''),
+                'model'         => (string) ($data['model'] ?? ''),
+                'os'            => $systems[(int) $data['id']] ?? '',
                 'renewal_years' => $years,
                 'years_source'  => $period['source'],
                 'buy_date'      => $data['buy_date'] !== null ? substr((string) $data['buy_date'], 0, 10) : null,
@@ -1042,6 +1082,9 @@ final class Renewal extends CommonGLPI
             'area'          => Area::getTypeName(1),
             'renewal_years' => __('Renewal period (years)', 'renewalplan'),
             'type'          => ComputerType::getTypeName(1),
+            'manufacturer'  => Manufacturer::getTypeName(1),
+            'model'         => ComputerModel::getTypeName(1),
+            'os'            => OperatingSystem::getTypeName(1),
             'location'      => Location::getTypeName(1),
             'user'          => __('User'),
             'serial'        => __('Serial number'),
@@ -1420,6 +1463,9 @@ final class Renewal extends CommonGLPI
             'area'          => ['label' => Area::getTypeName(1), 'weight' => 9],
             'renewal_years' => ['label' => __('Renewal period (years)', 'renewalplan'), 'weight' => 5],
             'type'          => ['label' => ComputerType::getTypeName(1), 'weight' => 8],
+            'manufacturer'  => ['label' => Manufacturer::getTypeName(1), 'weight' => 8],
+            'model'         => ['label' => ComputerModel::getTypeName(1), 'weight' => 10],
+            'os'            => ['label' => OperatingSystem::getTypeName(1), 'weight' => 11],
             'location'      => ['label' => Location::getTypeName(1), 'weight' => 12],
             'user'          => ['label' => __('User'), 'weight' => 11],
             'serial'        => ['label' => __('Serial number'), 'weight' => 8],

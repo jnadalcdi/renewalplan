@@ -72,6 +72,15 @@
         {% endif %}
     </td>
     {% endif %}
+    {% if 'manufacturer' in list_columns %}
+        <td>{{ row.manufacturer }}</td>
+    {% endif %}
+    {% if 'model' in list_columns %}
+        <td>{{ row.model }}</td>
+    {% endif %}
+    {% if 'os' in list_columns %}
+        <td>{{ row.os }}</td>
+    {% endif %}
     {% if 'location' in list_columns %}
     <td style="min-width: 12rem">
         {% if row.can_edit %}
