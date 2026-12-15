@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: renewalplan 0.26.0\n"
+"Project-Id-Version: renewalplan 0.27.0\n"
 "Language: es_ES\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -721,3 +721,12 @@ msgstr "Una línea por software con todas sus licencias. Todas las licencias: lo
 
 msgid "Columns of the list (\"To renew\" and \"Name\" are always shown):"
 msgstr "Columnas de la lista («Renovar» y «Nombre» se muestran siempre):"
+
+msgid "contains"
+msgstr "contiene"
+
+msgid "does not contain"
+msgstr "no contiene"
+
+msgid "e.g. windows 11"
+msgstr "p. ej. windows 11"

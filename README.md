@@ -12,7 +12,7 @@
   - 🟠 **Caduca pronto**: dentro del margen de aviso (12 meses por defecto).
   - 🟢 **Al día**.
   - ⚪ **Faltan datos**: sin fecha de compra o sin área asignada.
-  Incluye filtros (varias áreas y tipos a la vez) y una matriz de equipos por área y tipo para ver de un vistazo dónde se concentran las sustituciones.
+  Incluye filtros (varias áreas y tipos a la vez, y sistema operativo que contiene o no contiene un texto, por ejemplo "no contiene windows 11") y una matriz de equipos por área y tipo para ver de un vistazo dónde se concentran las sustituciones.
 - **Pestaña *Resúmenes***: la matriz por área y tipo, el **parque por tipo de ordenador** y el **parque por área de uso**: cuántos equipos hay en cada línea, cuántos están caducados, cuántos caducan pronto y cuántos están marcados para renovar, con su porcentaje. Se pueden marcar varias líneas (por ejemplo, torres y portátiles) para ver su suma; y las líneas marcadas en un recuadro filtran el otro (al marcar torres y portátiles, el parque por área cuenta solo torres y portátiles), en pantalla y en los PDF de resúmenes.
 - **Edición directa en la tabla** del área de uso, tipo, ubicación, usuario y fecha de compra. La tabla se abre en modo lectura; el botón *Editar tabla* activa la edición. Cada cambio se guarda al momento y la fila recalcula su fecha de renovación y su color.
 - **Columnas de la lista** a elegir por cada usuario (botón *Columnas* de la lista): estado, estado del equipo, área, periodo de renovación, tipo, fabricante, modelo, sistema operativo, ubicación, usuario, número de serie, número de inventario, fecha de compra, antigüedad, fecha de renovación y restante; *Renovar* y *Nombre* siempre se muestran.
