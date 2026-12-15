@@ -76,6 +76,11 @@ final class Renewal extends CommonGLPI
     /** Highlighter yellow of the computers chosen to renew (as public/css/renewalplan.css) */
     public const RENEW_HIGHLIGHT = '#fff44f';
 
+    /** "To renew" filter: all computers, only the marked ones, only the others */
+    public const REVIEW_ALL        = 0;
+    public const REVIEW_MARKED     = 1;
+    public const REVIEW_NOT_MARKED = 2;
+
     public const PDF_FORMATS      = ['A4', 'A3'];
     public const PDF_ORIENTATIONS = ['L', 'P'];
 
@@ -182,7 +187,7 @@ final class Renewal extends CommonGLPI
      *
      * @param array<string, mixed> $params
      *
-     * @return array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, os: string, os_not: bool, status: string, year: int, review: bool, edit: bool, sort: string, page: int, limit: int}
+     * @return array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, os: string, os_not: bool, status: string, year: int, review: int, edit: bool, sort: string, page: int, limit: int}
      */
     public static function getFilters(array $params): array
     {
@@ -230,7 +235,8 @@ final class Renewal extends CommonGLPI
             'os_not'       => $int('os_not') === 1,
             'status'       => array_key_exists($status, self::getStatusLabels()) ? $status : '',
             'year'         => max(0, $int('year')),
-            'review'       => $int('review') === 1,
+            // 1 = only marked to renew, 2 = only not marked, 0 = all
+            'review'       => in_array($int('review'), [self::REVIEW_MARKED, self::REVIEW_NOT_MARKED], true) ? $int('review') : self::REVIEW_ALL,
             'edit'         => $int('edit') === 1,
             'sort'         => self::parseSort($sort, $string('order')),
             'page'         => max(1, $int('page')),
@@ -339,7 +345,7 @@ final class Renewal extends CommonGLPI
     /**
      * Rows of the dashboard, with counters and pagination.
      *
-     * @param array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, os: string, os_not: bool, status: string, year: int, review: bool, edit: bool, sort: string, page: int, limit: int} $filters
+     * @param array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, os: string, os_not: bool, status: string, year: int, review: int, edit: bool, sort: string, page: int, limit: int} $filters
      *
      * @return array{rows: array<int, array<string, mixed>>, renew_count: int, total: int, page: int, pages: int, counters: array<string, int>, years: array<int, int>}
      */
@@ -372,8 +378,9 @@ final class Renewal extends CommonGLPI
             static fn(array $row): bool => $row['review'] && $matches_status_year($row),
         ));
 
-        if ($filters['review']) {
-            $rows = array_values(array_filter($rows, static fn(array $row): bool => $row['review']));
+        if ($filters['review'] !== self::REVIEW_ALL) {
+            $marked = $filters['review'] === self::REVIEW_MARKED;
+            $rows   = array_values(array_filter($rows, static fn(array $row): bool => $row['review'] === $marked));
         }
 
         // Counters and year list reflect all filters except status and year,
@@ -1010,7 +1017,7 @@ final class Renewal extends CommonGLPI
     }
 
     /**
-     * @param array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, os: string, os_not: bool, status: string, year: int, review: bool, edit: bool, sort: string, page: int, limit: int} $filters
+     * @param array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, os: string, os_not: bool, status: string, year: int, review: int, edit: bool, sort: string, page: int, limit: int} $filters
      */
     public static function showDashboard(array $filters): void
     {
@@ -1533,7 +1540,7 @@ final class Renewal extends CommonGLPI
     /**
      * The filtered list (all pages) as a CSV file readable by Excel.
      *
-     * @param array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, os: string, os_not: bool, status: string, year: int, review: bool, edit: bool, sort: string, page: int, limit: int} $filters
+     * @param array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, os: string, os_not: bool, status: string, year: int, review: int, edit: bool, sort: string, page: int, limit: int} $filters
      */
     public static function getCsvResponse(array $filters, array $saved): Response
     {
@@ -1667,7 +1674,7 @@ final class Renewal extends CommonGLPI
      * PDF part with the filtered list (all pages): summary, filters in words
      * and the table with the report columns chosen by the user.
      *
-     * @param array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, os: string, os_not: bool, status: string, year: int, review: bool, edit: bool, sort: string, page: int, limit: int} $filters
+     * @param array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, os: string, os_not: bool, status: string, year: int, review: int, edit: bool, sort: string, page: int, limit: int} $filters
      *
      * @param array<int, string> $columns report columns
      *
@@ -1982,7 +1989,7 @@ final class Renewal extends CommonGLPI
      * PDF of a saved report: the list with the filters of its saved filter,
      * its columns and its name as title.
      *
-     * @param array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, os: string, os_not: bool, status: string, year: int, review: bool, edit: bool, sort: string, page: int, limit: int} $filters
+     * @param array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, os: string, os_not: bool, status: string, year: int, review: int, edit: bool, sort: string, page: int, limit: int} $filters
      * @param array{name: string, columns: array<int, string>, format: string, orientation: string} $saved saved report (SavedReport::getReport())
      */
     public static function getPdfResponse(array $filters, array $saved): Response
@@ -2033,7 +2040,7 @@ final class Renewal extends CommonGLPI
     /**
      * Active filters in words, printed at the top of the PDF.
      *
-     * @param array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, os: string, os_not: bool, status: string, year: int, review: bool} $filters
+     * @param array{q: string, area: array<int, int>, type: array<int, int>, locations_id: int, os: string, os_not: bool, status: string, year: int, review: int} $filters
      */
     private static function describeFilters(array $filters): string
     {
@@ -2076,8 +2083,10 @@ final class Renewal extends CommonGLPI
         if ($filters['year'] > 0) {
             $parts[] = __('Renewal year', 'renewalplan') . ': ' . $filters['year'];
         }
-        if ($filters['review']) {
+        if ($filters['review'] === self::REVIEW_MARKED) {
             $parts[] = __('Only to renew', 'renewalplan');
+        } elseif ($filters['review'] === self::REVIEW_NOT_MARKED) {
+            $parts[] = __('Only not marked to renew', 'renewalplan');
         }
 
         return implode(' · ', $parts);
