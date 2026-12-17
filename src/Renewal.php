@@ -342,7 +342,103 @@ final class Renewal extends CommonGLPI
             'matrix'       => self::buildMatrix($rows),
             'type_summary' => self::buildGroupSummary($rows, 'type_id', 'type'),
             'area_summary' => self::buildGroupSummary($rows, 'area_id', 'area'),
+            'age_summary'  => self::buildAgeSummary($rows),
         ];
+    }
+
+    /** Age summary: one column per year of age up to this one, which also holds the older ones. */
+    public const AGE_COLUMNS = 10;
+
+    /**
+     * Computers per age in years, per area of use and, below each area, per
+     * computer type: how many have each age, how many have reached the
+     * renewal period of their area (or of the exception of their type) and
+     * their percentage, and how many are marked to renew. Each age cell says
+     * whether that age is the renewal period or more ("due") or the year
+     * before ("next"), from the period of its line.
+     *
+     * @param array<int, array<string, mixed>> $rows
+     *
+     * @return array{columns: array<int, string>, areas: array<int, array<string, mixed>>, total: array<string, mixed>}
+     */
+    private static function buildAgeSummary(array $rows): array
+    {
+        $last    = self::AGE_COLUMNS;
+        $columns = array_map('strval', range(0, $last - 1));
+        $columns[] = $last . '+';
+        $area_list = Area::getList();
+
+        $empty = static fn(string $name, ?int $years, bool $exception = false): array => [
+            'name'      => $name,
+            'years'     => $years,
+            'exception' => $exception,
+            'ages'      => array_fill(0, $last + 1, 0),
+            'no_age'    => 0,
+            'total'     => 0,
+            'due'       => 0,
+            'renew'     => 0,
+        ];
+        $add = static function (array $line, array $row) use ($last): array {
+            $line['total']++;
+            if ($row['age'] === null) {
+                $line['no_age']++;
+            } else {
+                $line['ages'][min($last, max(0, (int) $row['age']))]++;
+            }
+            if ($row['status'] === self::STATUS_EXPIRED) {
+                $line['due']++;
+            }
+            if ($row['review']) {
+                $line['renew']++;
+            }
+
+            return $line;
+        };
+
+        $areas = [];
+        $total = $empty(__('Total', 'renewalplan'), null);
+        foreach ($rows as $row) {
+            $area_id = $row['area_id'];
+            $type_id = $row['type_id'];
+            $areas[$area_id] ??= $empty($row['area'], $area_list[$area_id]['years'] ?? null) + ['id' => $area_id, 'types' => []];
+            $areas[$area_id]['types'][$type_id] ??= $empty($row['type'], $row['renewal_years'], $row['years_source'] === 'exception') + ['id' => $type_id];
+            $areas[$area_id]                          = $add($areas[$area_id], $row);
+            $areas[$area_id]['types'][$type_id]       = $add($areas[$area_id]['types'][$type_id], $row);
+            $total                                    = $add($total, $row);
+        }
+
+        // Percentages and colour of each age cell
+        $finish = static function (array $line) use ($last): array {
+            $line['due_pct'] = $line['total'] > 0 ? Html::formatNumber($line['due'] * 100 / $line['total'], false, 1) . ' %' : '—';
+            $line['cells']   = [];
+            foreach ($line['ages'] as $age => $count) {
+                $years = $line['years'];
+                $line['cells'][] = [
+                    'count' => $count,
+                    'state' => match (true) {
+                        $years === null                                 => '',
+                        $age >= $years                                  => 'due',
+                        $age === $years - 1 || ($age === $last && $years - 1 > $last) => 'next',
+                        default                                         => '',
+                    },
+                ];
+            }
+
+            return $line;
+        };
+
+        // Areas by name, "without area" last; types by name, "without type" last
+        $by_name = static fn(array $a, array $b): int => [$a['id'] === 0, mb_strtolower($a['name'])] <=> [$b['id'] === 0, mb_strtolower($b['name'])];
+        uasort($areas, $by_name);
+        foreach ($areas as $id => $area) {
+            uasort($area['types'], $by_name);
+            $area['types'] = array_values(array_map($finish, $area['types']));
+            $areas[$id]    = $finish($area);
+        }
+        $total = $finish($total);
+        $total['cells'] = array_map(static fn(array $cell): array => ['count' => $cell['count'], 'state' => ''], $total['cells']);
+
+        return ['columns' => $columns, 'areas' => array_values($areas), 'total' => $total];
     }
 
     /**
@@ -1040,6 +1136,7 @@ final class Renewal extends CommonGLPI
             'renew_count'      => $data['renew_count'],
             'years'            => $data['years'],
             'matrix'           => $summary['matrix'],
+            'age_summary'      => $summary['age_summary'],
             'summary_cells'    => self::getSummaryCells($summary['matrix']),
             'type_summary'     => self::addPercentages($summary['type_summary']),
             'area_summary'     => self::addPercentages($summary['area_summary']),
@@ -1275,7 +1372,7 @@ final class Renewal extends CommonGLPI
             // Summaries report: its boxes, and the chosen lines of the park boxes
             $boxes = [];
             foreach ($report['summaries']['reports'] as $box) {
-                $picks = $box === 'matrix' ? [] : $report['summaries']['pick_' . $box];
+                $picks = in_array($box, ['type', 'area'], true) ? $report['summaries']['pick_' . $box] : [];
                 $names = array_map(static fn(int $id): string => $line_names[$box][$id] ?? (string) $id, $picks);
                 $boxes[] = $titles[$box] . ($names !== [] ? ' (' . implode(', ', $names) . ')' : '');
             }
@@ -1953,6 +2050,51 @@ final class Renewal extends CommonGLPI
             return $html;
         };
 
+        $age_html = static function () use ($data, $th, $head, $labels): string {
+            // As on screen: one line per area (with its period) and per type below it;
+            // red = renewal age reached, orange = reached next year
+            $summary = $data['age_summary'];
+            $bg      = ['due' => '#f8d7da', 'next' => '#fff3cd'];
+            $html    = '<p><span style="background-color:#f8d7da;"> ' . htmlescape(__('Renewal age reached', 'renewalplan')) . ' </span> · '
+                . '<span style="background-color:#fff3cd;"> ' . htmlescape(__('Reaches it next year', 'renewalplan')) . ' </span></p>';
+            $html   .= '<table border="1" cellpadding="2" align="center"><thead><tr' . $head . '>'
+                . $th(Area::getTypeName(1) . ' / ' . ComputerType::getTypeName(1), ' width="22%" align="left"');
+            $width = round(44 / count($summary['columns']), 2);
+            foreach ($summary['columns'] as $column) {
+                $html .= $th($column, ' width="' . $width . '%"');
+            }
+            $html .= $th(__('No date', 'renewalplan'), ' width="6%"') . $th(__('Park', 'renewalplan'), ' width="6%"')
+                . $th(__('Renewal age reached', 'renewalplan'), ' width="9%"') . $th('%', ' width="6%"')
+                . $th(__('To renew', 'renewalplan'), ' width="7%"') . '</tr></thead><tbody>';
+
+            $line_html = static function (array $line, bool $is_area, bool $is_total = false) use ($bg, $width): string {
+                $name = htmlescape($line['name']);
+                if (!$is_total && $line['years'] !== null) {
+                    $name .= ' <span style="color:#667382;font-weight:normal;">(' . htmlescape(sprintf(_n('%d year', '%d years', $line['years'], 'renewalplan'), $line['years'])
+                        . ($line['exception'] ? ', ' . __('exception', 'renewalplan') : '')) . ')</span>';
+                }
+                $html = '<tr' . ($is_area || $is_total ? ' style="font-weight:bold;"' : '') . '><td width="22%" align="left">'
+                    . ($is_area || $is_total ? '' : '&nbsp;&nbsp;&nbsp;') . $name . '</td>';
+                foreach ($line['cells'] as $cell) {
+                    $html .= '<td width="' . $width . '%"' . (isset($bg[$cell['state']]) ? ' style="background-color:' . $bg[$cell['state']] . ';"' : '')
+                        . '>' . ($cell['count'] ?: '·') . '</td>';
+                }
+
+                return $html . '<td width="6%">' . ($line['no_age'] ?: '·') . '</td><td width="6%">' . $line['total'] . '</td>'
+                    . '<td width="9%" style="color:#d63939;">' . $line['due'] . '</td><td width="6%" style="color:#d63939;">' . htmlescape($line['due_pct']) . '</td>'
+                    . '<td width="7%"' . ($line['renew'] > 0 ? ' style="background-color:' . self::RENEW_HIGHLIGHT . ';"' : '') . '>' . $line['renew'] . '</td></tr>';
+            };
+            foreach ($summary['areas'] as $area) {
+                $html .= $line_html($area, true);
+                foreach ($area['types'] as $type) {
+                    $html .= $line_html($type, false);
+                }
+            }
+            $html .= $line_html($summary['total'], false, true) . '</tbody></table>';
+
+            return $html;
+        };
+
         $titles = self::getPdfReportTitles();
         $total  = $data['matrix']['total'];
         $note   = '<p style="color:#667382;">' . htmlescape(
@@ -1967,6 +2109,7 @@ final class Renewal extends CommonGLPI
                 'matrix' => $matrix_html(),
                 'type'   => $park_html(true, $picks['type'] ?? []),
                 'area'   => $park_html(false, $picks['area'] ?? []),
+                'age'    => $age_html(),
             };
             $html .= '<br>';
         }
@@ -1985,6 +2128,7 @@ final class Renewal extends CommonGLPI
             'matrix' => __('Summary by area and type', 'renewalplan'),
             'type'   => __('Park by computer type', 'renewalplan'),
             'area'   => __('Park by area of use', 'renewalplan'),
+            'age'    => __('Park by age', 'renewalplan'),
         ];
     }
 

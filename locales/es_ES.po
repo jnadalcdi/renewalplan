@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: renewalplan 0.28.0\n"
+"Project-Id-Version: renewalplan 0.29.0\n"
 "Language: es_ES\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -745,3 +745,24 @@ msgstr "Volver a mostrar las columnas predeterminadas"
 
 msgid "Tick the default columns again"
 msgstr "Volver a marcar las columnas predeterminadas"
+
+msgid "Park by age"
+msgstr "Parque por antigüedad"
+
+msgid "Renewal age reached"
+msgstr "Con edad de renovar"
+
+msgid "Reaches it next year"
+msgstr "La alcanza el año que viene"
+
+msgid "Age in years since the purchase date. In brackets, the renewal period of the area (or of the type, if it has an exception)."
+msgstr "Antigüedad en años desde la fecha de compra. Entre paréntesis, el periodo de renovación del área (o del tipo, si tiene una excepción)."
+
+msgid "Without purchase date"
+msgstr "Sin fecha de compra"
+
+msgid "No date"
+msgstr "Sin fecha"
+
+msgid "exception"
+msgstr "excepción"

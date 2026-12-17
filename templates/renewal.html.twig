@@ -634,6 +634,79 @@
                 label: area_label,
                 none_id: area_none,
             }) }}
+
+            {# Park by age: per area of use (with its renewal period) and type #}
+            {% if age_summary.areas is not empty %}
+                <div class="card mb-3">
+                    <div class="card-header">
+                        <h3 class="card-title">
+                            <i class="ti ti-hourglass me-1"></i>
+                            {{ __('Park by age', 'renewalplan') }}
+                        </h3>
+                        <div class="card-actions small text-muted d-flex flex-wrap align-items-center gap-2">
+                            <span class="badge bg-danger-lt">{{ __('Renewal age reached', 'renewalplan') }}</span>
+                            <span class="badge bg-warning-lt">{{ __('Reaches it next year', 'renewalplan') }}</span>
+                            {{ __('Age in years since the purchase date. In brackets, the renewal period of the area (or of the type, if it has an exception).', 'renewalplan') }}
+                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-vcenter card-table mb-0 text-center">
+                            <thead>
+                                <tr>
+                                    <th class="text-start">{{ area_label }} / {{ type_label }}</th>
+                                    {% for column in age_summary.columns %}
+                                        <th>{{ column }}</th>
+                                    {% endfor %}
+                                    <th title="{{ __('Without purchase date', 'renewalplan') }}">{{ __('No date', 'renewalplan') }}</th>
+                                    <th>{{ __('Park', 'renewalplan') }}</th>
+                                    <th>{{ __('Renewal age reached', 'renewalplan') }}</th>
+                                    <th>%</th>
+                                    <th>{{ __('To renew', 'renewalplan') }}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for area in age_summary.areas %}
+                                    {% for line in [area]|merge(area.types) %}
+                                        {% set is_area = loop.first %}
+                                        <tr class="{{ is_area ? 'fw-bold bg-light' : '' }}">
+                                            <td class="text-start {{ is_area ? '' : 'ps-4' }} {{ line.id ? '' : 'text-muted' }}">
+                                                <a class="text-reset" data-renewalplan-to-list
+                                                   href="{{ base_url }}?{{ (is_area ? {'area': [area.id ?: area_none]} : {'area': [area.id ?: area_none], 'type': [line.id ?: type_none]})|url_encode }}">{{ line.name }}</a>
+                                                {% if line.years is not null %}
+                                                    <small class="fw-normal text-muted">({{ _n('%d year', '%d years', line.years, 'renewalplan')|format(line.years) }}{{ line.exception ? ', ' ~ __('exception', 'renewalplan') : '' }})</small>
+                                                {% endif %}
+                                            </td>
+                                            {% for cell in line.cells %}
+                                                <td class="{{ cell.state == 'due' ? 'bg-danger-lt' : (cell.state == 'next' ? 'bg-warning-lt' : '') }} {{ cell.count ? '' : 'text-muted' }}">
+                                                    {{ cell.count ?: '·' }}
+                                                </td>
+                                            {% endfor %}
+                                            <td class="text-muted">{{ line.no_age ?: '·' }}</td>
+                                            <td>{{ line.total }}</td>
+                                            <td class="text-danger">{{ line.due }}</td>
+                                            <td class="text-danger">{{ line.due_pct }}</td>
+                                            <td class="text-primary{{ line.renew ? ' renewalplan-renew-cell' }}">{{ line.renew }}</td>
+                                        </tr>
+                                    {% endfor %}
+                                {% endfor %}
+                            </tbody>
+                            <tfoot>
+                                <tr class="fw-bold">
+                                    <td class="text-start">{{ __('Total', 'renewalplan') }}</td>
+                                    {% for cell in age_summary.total.cells %}
+                                        <td>{{ cell.count }}</td>
+                                    {% endfor %}
+                                    <td>{{ age_summary.total.no_age }}</td>
+                                    <td>{{ age_summary.total.total }}</td>
+                                    <td class="text-danger">{{ age_summary.total.due }}</td>
+                                    <td class="text-danger">{{ age_summary.total.due_pct }}</td>
+                                    <td class="text-primary{{ age_summary.total.renew ? ' renewalplan-renew-cell' }}">{{ age_summary.total.renew }}</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+            {% endif %}
         </div>
     </div>
 
