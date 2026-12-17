@@ -637,7 +637,7 @@
 
             {# Park by age: per computer type and area of use (with its renewal period) #}
             {% if age_summary.groups is not empty %}
-                <div class="card mb-3">
+                <div class="card mb-3" data-renewalplan-age-summary data-renewalplan-decimal="{{ decimal_sep }}">
                     <div class="card-header">
                         <h3 class="card-title">
                             <i class="ti ti-hourglass me-1"></i>
@@ -648,6 +648,10 @@
                             <span class="badge bg-warning-lt">{{ __('Reaches it next year', 'renewalplan') }}</span>
                             {{ __('Age in years since the purchase date. In brackets, the renewal period of the area (or of the type, if it has an exception). Computers without area are not counted.', 'renewalplan') }}
                         </div>
+                    </div>
+                    {# Lines ticked in the park boxes: only those types / areas #}
+                    <div class="alert alert-info rounded-0 border-0 border-bottom py-2 px-3 mb-0 small d-none" data-renewalplan-age-filter>
+                        <i class="ti ti-filter me-1"></i><span></span>
                     </div>
                     <div class="table-responsive">
                         <table class="table table-sm table-vcenter card-table mb-0 text-center">
@@ -668,7 +672,13 @@
                                 {% for group in age_summary.groups %}
                                     {% for line in [group]|merge(group.lines) %}
                                         {% set is_group = loop.first %}
-                                        <tr class="{{ is_group ? 'fw-bold bg-light' : '' }}">
+                                        <tr class="{{ is_group ? 'fw-bold bg-light' : '' }}"
+                                            {% if is_group %}
+                                                data-renewalplan-age-group="{{ group.id ?: type_none }}"
+                                            {% else %}
+                                                data-renewalplan-age-line data-type="{{ group.id ?: type_none }}" data-area="{{ line.id }}"
+                                                data-values="{{ {'ages': line.ages, 'no_age': line.no_age, 'total': line.total, 'due': line.due, 'renew': line.renew}|json_encode }}"
+                                            {% endif %}>
                                             <td class="text-start {{ is_group ? '' : 'ps-4' }} {{ line.id ? '' : 'text-muted' }}">
                                                 <a class="text-reset" data-renewalplan-to-list
                                                    href="{{ base_url }}?{{ (is_group ? {'type': [group.id ?: type_none]} : {'type': [group.id ?: type_none], 'area': [line.id]})|url_encode }}">{{ line.name }}</a>
@@ -677,30 +687,29 @@
                                                 {% endif %}
                                             </td>
                                             {% for cell in line.cells %}
-                                                <td class="{{ cell.state == 'due' ? 'bg-danger-lt' : (cell.state == 'next' ? 'bg-warning-lt' : '') }} {{ cell.count ? '' : 'text-muted' }}">
-                                                    {{ cell.count ?: '·' }}
-                                                </td>
+                                                <td class="{{ cell.state == 'due' ? 'bg-danger-lt' : (cell.state == 'next' ? 'bg-warning-lt' : '') }} {{ cell.count ? '' : 'text-muted' }}"
+                                                    data-age="{{ loop.index0 }}">{{ cell.count ?: '·' }}</td>
                                             {% endfor %}
-                                            <td class="text-muted">{{ line.no_age ?: '·' }}</td>
-                                            <td>{{ line.total }}</td>
-                                            <td class="text-danger">{{ line.due }}</td>
-                                            <td class="text-danger">{{ line.due_pct }}</td>
-                                            <td class="text-primary{{ line.renew ? ' renewalplan-renew-cell' }}">{{ line.renew }}</td>
+                                            <td class="text-muted" data-age="no_age">{{ line.no_age ?: '·' }}</td>
+                                            <td data-age="total">{{ line.total }}</td>
+                                            <td class="text-danger" data-age="due">{{ line.due }}</td>
+                                            <td class="text-danger" data-age="due_pct">{{ line.due_pct }}</td>
+                                            <td class="text-primary{{ line.renew ? ' renewalplan-renew-cell' }}" data-age="renew">{{ line.renew }}</td>
                                         </tr>
                                     {% endfor %}
                                 {% endfor %}
                             </tbody>
                             <tfoot>
-                                <tr class="fw-bold">
+                                <tr class="fw-bold" data-renewalplan-age-total>
                                     <td class="text-start">{{ __('Total', 'renewalplan') }}</td>
                                     {% for cell in age_summary.total.cells %}
-                                        <td>{{ cell.count }}</td>
+                                        <td data-age="{{ loop.index0 }}">{{ cell.count }}</td>
                                     {% endfor %}
-                                    <td>{{ age_summary.total.no_age }}</td>
-                                    <td>{{ age_summary.total.total }}</td>
-                                    <td class="text-danger">{{ age_summary.total.due }}</td>
-                                    <td class="text-danger">{{ age_summary.total.due_pct }}</td>
-                                    <td class="text-primary{{ age_summary.total.renew ? ' renewalplan-renew-cell' }}">{{ age_summary.total.renew }}</td>
+                                    <td data-age="no_age">{{ age_summary.total.no_age }}</td>
+                                    <td data-age="total">{{ age_summary.total.total }}</td>
+                                    <td class="text-danger" data-age="due">{{ age_summary.total.due }}</td>
+                                    <td class="text-danger" data-age="due_pct">{{ age_summary.total.due_pct }}</td>
+                                    <td class="text-primary{{ age_summary.total.renew ? ' renewalplan-renew-cell' }}" data-age="renew">{{ age_summary.total.renew }}</td>
                                 </tr>
                             </tfoot>
                         </table>

@@ -346,6 +346,83 @@ final class Renewal extends CommonGLPI
         ];
     }
 
+    /**
+     * Percentage and colour of each age cell of a line of the age summary.
+     *
+     * @param array<string, mixed> $line
+     *
+     * @return array<string, mixed>
+     */
+    private static function finishAgeLine(array $line): array
+    {
+        $last            = self::AGE_COLUMNS;
+        $line['due_pct'] = $line['total'] > 0 ? Html::formatNumber($line['due'] * 100 / $line['total'], false, 1) . ' %' : '—';
+        $line['cells']   = [];
+        foreach ($line['ages'] as $age => $count) {
+            $years = $line['years'];
+            $line['cells'][] = [
+                'count' => $count,
+                'state' => match (true) {
+                    $years === null                                               => '',
+                    $age >= $years                                                => 'due',
+                    $age === $years - 1 || ($age === $last && $years - 1 > $last) => 'next',
+                    default                                                       => '',
+                },
+            ];
+        }
+
+        return $line;
+    }
+
+    /**
+     * Age summary with only the types and areas ticked in the park boxes
+     * (all if none ticked): type lines and total added up again.
+     *
+     * @param array{columns: array<int, string>, groups: array<int, array<string, mixed>>, total: array<string, mixed>} $summary
+     * @param array<int, int> $types ticked types (-1 = without type)
+     * @param array<int, int> $areas ticked areas
+     *
+     * @return array{columns: array<int, string>, groups: array<int, array<string, mixed>>, total: array<string, mixed>}
+     */
+    private static function restrictAgeSummary(array $summary, array $types, array $areas): array
+    {
+        if ($types === [] && $areas === []) {
+            return $summary;
+        }
+        $sum = static function (array $base, array $lines): array {
+            $base['ages']   = array_fill(0, count($base['ages']), 0);
+            foreach (['no_age', 'total', 'due', 'renew'] as $key) {
+                $base[$key] = 0;
+            }
+            foreach ($lines as $line) {
+                foreach ($line['ages'] as $age => $count) {
+                    $base['ages'][$age] += $count;
+                }
+                foreach (['no_age', 'total', 'due', 'renew'] as $key) {
+                    $base[$key] += $line[$key];
+                }
+            }
+
+            return self::finishAgeLine($base);
+        };
+
+        $groups = [];
+        foreach ($summary['groups'] as $group) {
+            if ($types !== [] && !in_array($group['id'] === 0 ? self::TYPE_NONE : $group['id'], $types, true)) {
+                continue;
+            }
+            $group['lines'] = array_values(array_filter(
+                $group['lines'],
+                static fn(array $line): bool => $areas === [] || in_array($line['id'], $areas, true),
+            ));
+            if ($group['lines'] !== []) {
+                $groups[] = $sum($group, $group['lines']);
+            }
+        }
+
+        return ['columns' => $summary['columns'], 'groups' => $groups, 'total' => $sum($summary['total'], $groups)];
+    }
+
     /** Age summary: one column per year of age up to this one, which also holds the older ones. */
     public const AGE_COLUMNS = 10;
 
@@ -411,25 +488,7 @@ final class Renewal extends CommonGLPI
             $total                                = $add($total, $row);
         }
 
-        // Percentages and colour of each age cell
-        $finish = static function (array $line) use ($last): array {
-            $line['due_pct'] = $line['total'] > 0 ? Html::formatNumber($line['due'] * 100 / $line['total'], false, 1) . ' %' : '—';
-            $line['cells']   = [];
-            foreach ($line['ages'] as $age => $count) {
-                $years = $line['years'];
-                $line['cells'][] = [
-                    'count' => $count,
-                    'state' => match (true) {
-                        $years === null                                 => '',
-                        $age >= $years                                  => 'due',
-                        $age === $years - 1 || ($age === $last && $years - 1 > $last) => 'next',
-                        default                                         => '',
-                    },
-                ];
-            }
-
-            return $line;
-        };
+        $finish = [self::class, 'finishAgeLine'];
 
         // Types by name, "without type" last; areas by name
         $by_name = static fn(array $a, array $b): int => [$a['id'] === 0, mb_strtolower($a['name'])] <=> [$b['id'] === 0, mb_strtolower($b['name'])];
@@ -2053,12 +2112,13 @@ final class Renewal extends CommonGLPI
             return $html;
         };
 
-        $age_html = static function () use ($data, $th, $head, $labels): string {
-            // As on screen: one line per type and per area (with its period) below it;
+        $age_html = static function () use ($data, $th, $head, $all_picks, $only_note): string {
+            // As on screen: one line per type and per area (with its period) below it,
+            // only the types / areas ticked in the park boxes;
             // red = renewal age reached, orange = reached next year
-            $summary = $data['age_summary'];
+            $summary = self::restrictAgeSummary($data['age_summary'], $all_picks['type'], $all_picks['area']);
             $bg      = ['due' => '#f8d7da', 'next' => '#fff3cd'];
-            $html    = '<p><span style="background-color:#f8d7da;"> ' . htmlescape(__('Renewal age reached', 'renewalplan')) . ' </span> · '
+            $html    = $only_note('type') . $only_note('area') . '<p><span style="background-color:#f8d7da;"> ' . htmlescape(__('Renewal age reached', 'renewalplan')) . ' </span> · '
                 . '<span style="background-color:#fff3cd;"> ' . htmlescape(__('Reaches it next year', 'renewalplan')) . ' </span></p>';
             $html   .= '<table border="1" cellpadding="2" align="center"><thead><tr' . $head . '>'
                 . $th(ComputerType::getTypeName(1) . ' / ' . Area::getTypeName(1), ' width="22%" align="left"');

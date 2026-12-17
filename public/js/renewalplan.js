@@ -236,7 +236,84 @@ $(() => {
         return total;
     }, {total: 0, expired: 0, soon: 0, renew: 0});
 
+    // Park by age: only the types / areas ticked in the park boxes; type lines
+    // and total added up again from the area lines shown
+    const ageBox = document.querySelector('[data-renewalplan-age-summary]');
+    const updateAge = () => {
+        if (!ageBox) {
+            return;
+        }
+        const decimal = ageBox.dataset.renewalplanDecimal || ',';
+        const types   = picked('type').map((row) => row.dataset.renewalplanGroupId);
+        const areas   = picked('area').map((row) => row.dataset.renewalplanGroupId);
+        const empty   = () => ({ages: [], no_age: 0, total: 0, due: 0, renew: 0});
+        const addTo   = (sums, values) => {
+            values.ages.forEach((count, index) => {
+                sums.ages[index] = (sums.ages[index] || 0) + count;
+            });
+            ['no_age', 'total', 'due', 'renew'].forEach((key) => {
+                sums[key] += values[key];
+            });
+        };
+        const fillRow = (row, sums, dot = '·') => {
+            const set = (key, value) => {
+                const cell = row.querySelector(`[data-age="${key}"]`);
+                if (cell) {
+                    cell.textContent = value;
+                }
+            };
+            sums.ages.forEach((count, index) => set(index, count || dot));
+            set('no_age', sums.no_age || dot);
+            set('total', sums.total);
+            set('due', sums.due);
+            set('due_pct', sums.total > 0 ? `${(sums.due * 100 / sums.total).toFixed(1).replace('.', decimal)} %` : '—');
+            set('renew', sums.renew);
+            row.querySelector('[data-age="renew"]')?.classList.toggle('renewalplan-renew-cell', sums.renew > 0);
+        };
+
+        const groups = {};
+        const total  = empty();
+        ageBox.querySelectorAll('tr[data-renewalplan-age-line]').forEach((row) => {
+            const shown = (types.length === 0 || types.includes(row.dataset.type))
+                && (areas.length === 0 || areas.includes(row.dataset.area));
+            row.hidden = !shown;
+            if (!shown) {
+                return;
+            }
+            let values;
+            try {
+                values = JSON.parse(row.dataset.values);
+            } catch (e) {
+                return;
+            }
+            groups[row.dataset.type] ??= empty();
+            addTo(groups[row.dataset.type], values);
+            addTo(total, values);
+        });
+        ageBox.querySelectorAll('tr[data-renewalplan-age-group]').forEach((row) => {
+            const sums = groups[row.dataset.renewalplanAgeGroup];
+            row.hidden = !sums;
+            if (sums) {
+                fillRow(row, sums);
+            }
+        });
+        const totalRow = ageBox.querySelector('[data-renewalplan-age-total]');
+        total.ages = Array.from({length: totalRow.querySelectorAll('td[data-age]').length - 5}, (_, index) => total.ages[index] || 0);
+        fillRow(totalRow, total, 0);
+
+        // "Counting only ..." note with the ticked lines
+        const note = ageBox.querySelector('[data-renewalplan-age-filter]');
+        if (note) {
+            const parts = ['type', 'area']
+                .filter((group) => boxes[group] && picked(group).length > 0)
+                .map((group) => `${boxes[group].dataset.only} ${picked(group).map((row) => row.querySelector('td.text-start')?.textContent.trim()).join(', ')}`);
+            note.querySelector('span').textContent = parts.join(' · ');
+            note.classList.toggle('d-none', parts.length === 0);
+        }
+    };
+
     const update = () => {
+        updateAge();
         Object.entries(boxes).forEach(([group, box]) => {
             const other    = otherOf(group);
             const otherIds = picked(other).map((row) => row.dataset.renewalplanGroupId);
