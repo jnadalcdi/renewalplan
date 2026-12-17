@@ -2052,21 +2052,24 @@ final class Renewal extends CommonGLPI
         // page is written again at the top of the next one (unless it is
         // already at the top: longer than a page, it has to be split).
         // A space between blocks.
+        // The block is first written on a copy of the PDF to see whether it
+        // fits (TCPDF transactions break when writeHTML opens its own).
         $last = count($blocks) - 1;
         foreach (array_values($blocks) as $index => $block) {
             $margins = $pdf->getMargins();
-            $pdf->startTransaction();
-            $page   = $pdf->getPage();
-            $at_top = $pdf->GetY() <= $margins['top'] + 1;
-            $pdf->writeHTML($block, true, false, true);
-            if ($pdf->getPage() > $page && !$at_top) {
-                $pdf = $pdf->rollbackTransaction(true);
-                $pdf->forgetTableHeader();
-                $pdf->AddPage();
-                $pdf->writeHTML($block, true, false, true);
-            } else {
-                $pdf->commitTransaction();
+            $page    = $pdf->getPage();
+            $at_top  = $pdf->GetY() <= $margins['top'] + 1;
+            if (!$at_top) {
+                $test = clone $pdf; // as TCPDF does for its transactions
+                $test->writeHTML($block, true, false, true);
+                $breaks = $test->getPage() > $page;
+                unset($test);
+                if ($breaks) {
+                    $pdf->forgetTableHeader();
+                    $pdf->AddPage();
+                }
             }
+            $pdf->writeHTML($block, true, false, true);
             $pdf->forgetTableHeader();
             // Space before the next block, only if it does not open a page by itself
             if ($index < $last && $pdf->GetY() + 6 < $pdf->getPageHeight() - $margins['bottom']) {
