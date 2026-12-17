@@ -103,6 +103,10 @@ final class SavedReport extends CommonDBTM
             'reports'   => $reports !== [] ? $reports : $boxes,
             'pick_type' => $ids('pick_type'),
             'pick_area' => $ids('pick_area'),
+            // Park by age: only the lines chosen for the park boxes (default, as
+            // before this option) and / or only the computers marked to renew
+            'age_picked' => !array_key_exists('age_picked', $summaries) || !empty($summaries['age_picked']),
+            'age_marked' => !empty($summaries['age_marked']),
         ];
     }
 

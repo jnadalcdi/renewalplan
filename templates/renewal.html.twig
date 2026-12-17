@@ -859,6 +859,15 @@
                                             </label>
                                         {% endfor %}
                                     </div>
+                                {% elseif box == 'age' %}
+                                    <label class="form-check mb-1">
+                                        <input type="checkbox" class="form-check-input" name="age_picked" value="1">
+                                        <span class="form-check-label">{{ __('Only the lines chosen in the park by type and by area (otherwise the whole park)', 'renewalplan') }}</span>
+                                    </label>
+                                    <label class="form-check mb-1">
+                                        <input type="checkbox" class="form-check-input" name="age_marked" value="1">
+                                        <span class="form-check-label">{{ __('Only marked to renew', 'renewalplan') }}</span>
+                                    </label>
                                 {% endif %}
                             </div>
                         {% endfor %}

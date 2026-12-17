@@ -683,6 +683,11 @@ $(() => {
                 checkAll(form, 'reports[]', report ? report.reports : [...form.querySelectorAll('input[name="reports[]"]')].map((c) => c.value));
                 checkAll(form, 'pick_type[]', (report ? report.pick_type : ticked('type')).map(String));
                 checkAll(form, 'pick_area[]', (report ? report.pick_area : ticked('area')).map(String));
+                // Park by age: new report as on screen (chosen lines, switch "only marked")
+                form.elements.age_picked.checked = report ? report.age_picked !== false : true;
+                form.elements.age_marked.checked = report
+                    ? Boolean(report.age_marked)
+                    : Boolean(document.querySelector('[data-renewalplan-age-marked]')?.checked);
                 form.elements.paper.value = report ? report.paper : 'A4-P';
                 return;
             }
@@ -724,6 +729,8 @@ $(() => {
                 data.reports   = checked(form, 'reports[]');
                 data.pick_type = checked(form, 'pick_type[]');
                 data.pick_area = checked(form, 'pick_area[]');
+                data.age_picked = form.elements.age_picked.checked ? '1' : '0';
+                data.age_marked = form.elements.age_marked.checked ? '1' : '0';
                 if (data.reports.length === 0) {
                     showRenewalplanError(form.dataset.empty);
                     return;

@@ -66,6 +66,8 @@ switch ($action) {
                 'reports'   => array_values(array_filter((array) ($_POST['reports'] ?? []), 'is_string')),
                 'pick_type' => (array) ($_POST['pick_type'] ?? []),
                 'pick_area' => (array) ($_POST['pick_area'] ?? []),
+                'age_picked' => ($_POST['age_picked'] ?? '1') === '1',
+                'age_marked' => ($_POST['age_marked'] ?? '0') === '1',
             ],
             $format,
             $orientation,

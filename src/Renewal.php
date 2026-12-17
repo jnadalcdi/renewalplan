@@ -383,6 +383,61 @@ final class Renewal extends CommonGLPI
     }
 
     /**
+     * A type line or the total of the age summary added up again from some lines.
+     *
+     * @param array<string, mixed>             $base
+     * @param array<int, array<string, mixed>> $lines
+     *
+     * @return array<string, mixed>
+     */
+    private static function sumAgeLines(array $base, array $lines): array
+    {
+        $base['ages'] = array_fill(0, count($base['ages']), 0);
+        foreach (['no_age', 'total', 'due', 'renew'] as $key) {
+            $base[$key] = 0;
+        }
+        foreach ($lines as $line) {
+            foreach ($line['ages'] as $age => $count) {
+                $base['ages'][$age] += $count;
+            }
+            foreach (['no_age', 'total', 'due', 'renew'] as $key) {
+                $base[$key] += $line[$key];
+            }
+        }
+
+        return self::finishAgeLine($base);
+    }
+
+    /**
+     * Age summary counting only the computers marked to renew: area lines
+     * without any left out, type lines and total added up again.
+     *
+     * @param array{columns: array<int, string>, groups: array<int, array<string, mixed>>, total: array<string, mixed>} $summary
+     *
+     * @return array{columns: array<int, string>, groups: array<int, array<string, mixed>>, total: array<string, mixed>}
+     */
+    private static function markedAgeSummary(array $summary): array
+    {
+        $groups = [];
+        $all    = [];
+        foreach ($summary['groups'] as $group) {
+            $lines = [];
+            foreach ($group['lines'] as $line) {
+                if ($line['renew'] > 0) {
+                    $lines[] = self::finishAgeLine(array_merge($line, $line['marked'], ['total' => $line['renew']]));
+                }
+            }
+            if ($lines !== []) {
+                $group['lines'] = $lines;
+                $groups[]       = self::sumAgeLines($group, $lines);
+                array_push($all, ...$lines);
+            }
+        }
+
+        return ['columns' => $summary['columns'], 'groups' => $groups, 'total' => self::sumAgeLines($summary['total'], $all)];
+    }
+
+    /**
      * Age summary with only the types and areas ticked in the park boxes
      * (all if none ticked): type lines and total added up again.
      *
@@ -397,22 +452,7 @@ final class Renewal extends CommonGLPI
         if ($types === [] && $areas === []) {
             return $summary;
         }
-        $sum = static function (array $base, array $lines): array {
-            $base['ages']   = array_fill(0, count($base['ages']), 0);
-            foreach (['no_age', 'total', 'due', 'renew'] as $key) {
-                $base[$key] = 0;
-            }
-            foreach ($lines as $line) {
-                foreach ($line['ages'] as $age => $count) {
-                    $base['ages'][$age] += $count;
-                }
-                foreach (['no_age', 'total', 'due', 'renew'] as $key) {
-                    $base[$key] += $line[$key];
-                }
-            }
-
-            return self::finishAgeLine($base);
-        };
+        $sum = [self::class, 'sumAgeLines'];
 
         $groups = [];
         foreach ($summary['groups'] as $group) {
@@ -1499,6 +1539,8 @@ final class Renewal extends CommonGLPI
                     'reports'     => $report['summaries']['reports'],
                     'pick_type'   => $report['summaries']['pick_type'],
                     'pick_area'   => $report['summaries']['pick_area'],
+                    'age_picked'  => $report['summaries']['age_picked'] ?? true,
+                    'age_marked'  => $report['summaries']['age_marked'] ?? false,
                     'filter'      => $report['savedfilters_id'],
                     'columns'     => $report['columns'],
                     'group_by'    => $report['group_by'],
@@ -2050,9 +2092,11 @@ final class Renewal extends CommonGLPI
      * @param array<int, string>             $reports boxes to print ('matrix', 'type', 'area')
      * @param array<string, array<int, int>> $picks   ticked lines per box: ['type' => [...], 'area' => [...]] (-1 = without)
      *
-     * @return array{0: string, 1: int} HTML and number of computers of the park
+     * @param array{picked?: bool, marked?: bool} $age park by age: only the chosen lines of the park boxes (default), only the marked computers
+     *
+     * @return array{0: array<int, string>, 1: int} HTML of each box (kept whole on a page) and number of computers of the park
      */
-    private static function getSummaryPdfSections(array $reports, array $picks): array
+    private static function getSummaryPdfSections(array $reports, array $picks, array $age = []): array
     {
         $data    = self::getSummaryData();
         $th   = static fn(string $text, string $extra = ''): string => '<th' . $extra . '>' . htmlescape($text) . '</th>';
@@ -2176,13 +2220,20 @@ final class Renewal extends CommonGLPI
             return $html;
         };
 
-        $age_html = static function () use ($data, $th, $head, $all_picks, $only_note): string {
+        $age_html = static function () use ($data, $th, $head, $all_picks, $only_note, $age): string {
             // As on screen: one line per type and per area (with its period) below it,
-            // only the types / areas ticked in the park boxes;
+            // only the types / areas ticked in the park boxes (unless the whole
+            // park is asked), only the marked computers if asked;
             // red = renewal age reached, orange = reached next year
-            $summary = self::restrictAgeSummary($data['age_summary'], $all_picks['type'], $all_picks['area']);
+            $picked  = $age['picked'] ?? true;
+            $summary = $picked ? self::restrictAgeSummary($data['age_summary'], $all_picks['type'], $all_picks['area']) : $data['age_summary'];
+            if (!empty($age['marked'])) {
+                $summary = self::markedAgeSummary($summary);
+            }
             $bg      = ['due' => '#f8d7da', 'next' => '#fff3cd'];
-            $html    = $only_note('type') . $only_note('area') . '<p><span style="background-color:#f8d7da;"> ' . htmlescape(__('Renewal age reached', 'renewalplan')) . ' </span> · '
+            $html    = ($picked ? $only_note('type') . $only_note('area') : '')
+                . (!empty($age['marked']) ? '<p><b>' . htmlescape(__('Only marked to renew', 'renewalplan')) . '</b></p>' : '')
+                . '<p><span style="background-color:#f8d7da;"> ' . htmlescape(__('Renewal age reached', 'renewalplan')) . ' </span> · '
                 . '<span style="background-color:#fff3cd;"> ' . htmlescape(__('Reaches it next year', 'renewalplan')) . ' </span></p>';
             $html   .= '<table border="1" cellpadding="2" align="center"><thead><tr' . $head . '>'
                 . $th(ComputerType::getTypeName(1) . ' / ' . Area::getTypeName(1), ' width="22%" align="left"');
@@ -2229,19 +2280,18 @@ final class Renewal extends CommonGLPI
             . ' — ' . __('Whole park: the filters of the list do not apply here.', 'renewalplan'),
         ) . '</p>';
 
-        $html = '';
+        // One block per box: title and table kept together on a page
+        $blocks = [];
         foreach ($reports as $report) {
-            $html .= '<h3>' . htmlescape($titles[$report]) . '</h3>' . $note;
-            $html .= match ($report) {
+            $blocks[] = '<h3>' . htmlescape($titles[$report]) . '</h3>' . $note . match ($report) {
                 'matrix' => $matrix_html(),
                 'type'   => $park_html(true, $picks['type'] ?? []),
                 'area'   => $park_html(false, $picks['area'] ?? []),
                 'age'    => $age_html(),
             };
-            $html .= '<br>';
         }
 
-        return [$html, $total];
+        return [$blocks, $total];
     }
 
     /**
@@ -2295,19 +2345,21 @@ final class Renewal extends CommonGLPI
     private static function getSummaryPdfResponse(array $saved): Response
     {
         $config         = $saved['summaries'];
-        [$html, $count] = self::getSummaryPdfSections(
+        [$blocks, $count] = self::getSummaryPdfSections(
             $config['reports'],
             ['type' => $config['pick_type'], 'area' => $config['pick_area']],
+            ['picked' => $config['age_picked'] ?? true, 'marked' => $config['age_marked'] ?? false],
         );
         $printed = '<p>' . htmlescape(sprintf(__('Printed on %s', 'renewalplan'), Html::convDateTime(date('Y-m-d H:i:s')))) . '</p>';
 
         return self::makePdfResponse(
-            $printed . $html,
+            $printed,
             $saved['name'],
             self::getFileSlug($saved['name']),
             $saved['orientation'],
             $saved['format'],
             $count,
+            $blocks,
         );
     }
 
