@@ -216,6 +216,13 @@ final class Renewal extends CommonGLPI
         $status   = array_values(array_intersect(array_keys(self::getStatusLabels()), array_filter($statuses, 'is_string')));
         $sort   = $string('sort');
 
+        // Age in years: '' = all, 'none' = without purchase date, 0..AGE_COLUMNS
+        // (the last one also holds the older ones)
+        $age = $string('age');
+        if ($age !== 'none') {
+            $age = ctype_digit($age) ? (string) min((int) $age, self::AGE_COLUMNS) : '';
+        }
+
         // Sort chosen in the filter form: sort_by[] / sort_dir[] (one pair per level)
         if (is_array($params['sort_by'] ?? null)) {
             $dirs   = is_array($params['sort_dir'] ?? null) ? $params['sort_dir'] : [];
@@ -238,6 +245,7 @@ final class Renewal extends CommonGLPI
             'os_not'       => $int('os_not') === 1,
             'status'       => $status,
             'year'         => max(0, $int('year')),
+            'age'          => $age,
             // 1 = only marked to renew, 2 = only not marked, 0 = all
             'review'       => in_array($int('review'), [self::REVIEW_MARKED, self::REVIEW_NOT_MARKED], true) ? $int('review') : self::REVIEW_ALL,
             'edit'         => $int('edit') === 1,
@@ -423,6 +431,23 @@ final class Renewal extends CommonGLPI
         return ['columns' => $summary['columns'], 'groups' => $groups, 'total' => $sum($summary['total'], $groups)];
     }
 
+    /**
+     * Values of the age filter: each age in years (the last one also holds
+     * the older ones) and without purchase date.
+     *
+     * @return array<string, string>
+     */
+    public static function getAgeOptions(): array
+    {
+        $options = [];
+        foreach (range(0, self::AGE_COLUMNS) as $age) {
+            $options[(string) $age] = $age === self::AGE_COLUMNS ? $age . '+' : (string) $age;
+        }
+        $options['none'] = __('Without purchase date', 'renewalplan');
+
+        return $options;
+    }
+
     /** Age summary: one column per year of age up to this one, which also holds the older ones. */
     public const AGE_COLUMNS = 10;
 
@@ -519,6 +544,17 @@ final class Renewal extends CommonGLPI
             static fn(array $row): bool => self::matchesId($row['area_id'], $filters['area'])
                 && self::matchesId($row['type_id'], $filters['type']),
         ));
+
+        // Age in years (the last value also holds the older ones), or without purchase date
+        $age = $filters['age'] ?? '';
+        if ($age !== '') {
+            $rows = array_values(array_filter(
+                $rows,
+                static fn(array $row): bool => $age === 'none'
+                    ? $row['age'] === null
+                    : $row['age'] !== null && ((int) $age >= self::AGE_COLUMNS ? $row['age'] >= self::AGE_COLUMNS : $row['age'] === (int) $age),
+            ));
+        }
 
         // Operating system containing (or not) a text, e.g. not "windows 11"
         $os = mb_strtolower($filters['os'] ?? '');
@@ -1197,6 +1233,7 @@ final class Renewal extends CommonGLPI
             'counters'         => $data['counters'],
             'renew_count'      => $data['renew_count'],
             'years'            => $data['years'],
+            'age_options'      => self::getAgeOptions(),
             'matrix'           => $summary['matrix'],
             'age_summary'      => $summary['age_summary'],
             'summary_cells'    => self::getSummaryCells($summary['matrix']),
@@ -2293,6 +2330,9 @@ final class Renewal extends CommonGLPI
         }
         if ($filters['year'] > 0) {
             $parts[] = __('Renewal year', 'renewalplan') . ': ' . $filters['year'];
+        }
+        if (($filters['age'] ?? '') !== '') {
+            $parts[] = __('Age (years)', 'renewalplan') . ': ' . self::getAgeOptions()[$filters['age']];
         }
         if ($filters['review'] === self::REVIEW_MARKED) {
             $parts[] = __('Only to renew', 'renewalplan');

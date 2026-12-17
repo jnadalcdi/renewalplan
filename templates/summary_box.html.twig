@@ -15,6 +15,7 @@
 
     {% if summary.lines is not empty %}
     <div class="card mb-3" data-renewalplan-group-summary="{{ group }}" data-renewalplan-decimal="{{ decimal_sep }}"
+         data-base-url="{{ base_url }}"
          data-label="{{ label }}" data-only="{{ __('Counting only %s:', 'renewalplan')|format(label) }}">
         <div class="card-header">
             <h3 class="card-title">
@@ -23,6 +24,7 @@
             </h3>
             <div class="card-actions small text-muted">
                 {{ __('Tick lines to add them up. Percentages are of the park of each line.', 'renewalplan') }}
+                {{ __('Click a number to filter the list.', 'renewalplan') }}
             </div>
         </div>
         {# Lines ticked in the other box: this one counts only those computers #}

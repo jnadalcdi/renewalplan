@@ -383,6 +383,81 @@ $(() => {
             window.location.href = `${link.dataset.baseUrl}?${params.toString()}`;
         });
     });
+
+    // Click a number: the list filtered by its line (and the lines ticked in
+    // the other box, which it counts) and by what the column counts
+    const STATUS_OF = {expired: 'expired', soon: 'soon'};
+    const openList = (baseUrl, filters) => {
+        const params = new URLSearchParams();
+        Object.entries(filters).forEach(([key, value]) => {
+            if (Array.isArray(value)) {
+                value.forEach((item) => params.append(`${key}[]`, item));
+            } else if (value !== undefined && value !== '') {
+                params.append(key, value);
+            }
+        });
+        rememberTab('list');
+        window.location.href = `${baseUrl}?${params.toString()}`;
+    };
+    const columnFilters = (key) => {
+        const column = key.replace(/_pct$/, '');
+        if (column === 'renew') {
+            return {review: 1};
+        }
+        return STATUS_OF[column] ? {status: [STATUS_OF[column]]} : {};
+    };
+    const isEmpty = (cell) => ['', '·', '0', '—'].includes(cell.textContent.trim());
+
+    Object.entries(boxes).forEach(([group, box]) => {
+        box.addEventListener('click', (event) => {
+            const cell = event.target.closest('td[data-cell], td[data-sum], td[data-pct]');
+            if (!cell || isEmpty(cell)) {
+                return;
+            }
+            const row     = cell.closest('tr');
+            const other   = otherOf(group);
+            const filters = {[other]: picked(other).map((line) => line.dataset.renewalplanGroupId)};
+            if (row.matches('[data-renewalplan-group-id]')) {
+                filters[group] = [row.dataset.renewalplanGroupId];
+            } else if (row.matches('[data-renewalplan-group-selection]')) {
+                filters[group] = picked(group).map((line) => line.dataset.renewalplanGroupId);
+            }
+            openList(box.dataset.baseUrl, {...filters, ...columnFilters(cell.dataset.cell || cell.dataset.sum || cell.dataset.pct)});
+        });
+    });
+
+    // Park by age: the type / area of the line (only areas, as it leaves
+    // out computers without area) and the age of the column
+    ageBox?.addEventListener('click', (event) => {
+        const cell = event.target.closest('td[data-age]');
+        if (!cell || isEmpty(cell)) {
+            return;
+        }
+        const row   = cell.closest('tr');
+        const shown = [...ageBox.querySelectorAll('tr[data-renewalplan-age-line]')].filter((line) => !line.hidden);
+        let lines   = shown;
+        if (row.matches('[data-renewalplan-age-line]')) {
+            lines = [row];
+        } else if (row.matches('[data-renewalplan-age-group]')) {
+            lines = shown.filter((line) => line.dataset.type === row.dataset.renewalplanAgeGroup);
+        }
+        const unique  = (values) => [...new Set(values)];
+        const key     = cell.dataset.age;
+        const filters = {
+            type: unique(lines.map((line) => line.dataset.type)),
+            area: unique(lines.map((line) => line.dataset.area)),
+        };
+        if (/^\d+$/.test(key)) {
+            filters.age = key;
+        } else if (key === 'no_age') {
+            filters.age = 'none';
+        } else if (key === 'due' || key === 'due_pct') {
+            filters.status = ['expired'];
+        } else if (key === 'renew') {
+            filters.review = 1;
+        }
+        openList(ageBox.dataset.baseUrl, filters);
+    });
 });
 
 // List / Summaries tabs: reopen the last one, except after a link that

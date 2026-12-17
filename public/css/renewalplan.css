@@ -21,3 +21,17 @@
     color: #1d273b;
     border: 1px solid #d4c600;
 }
+
+/* Summaries: numbers open the list filtered by them */
+[data-renewalplan-group-summary] td[data-cell],
+[data-renewalplan-group-summary] td[data-sum],
+[data-renewalplan-group-summary] td[data-pct],
+[data-renewalplan-age-summary] td[data-age] {
+    cursor: pointer;
+}
+[data-renewalplan-group-summary] td[data-cell]:hover,
+[data-renewalplan-group-summary] td[data-sum]:hover,
+[data-renewalplan-group-summary] td[data-pct]:hover,
+[data-renewalplan-age-summary] td[data-age]:hover {
+    text-decoration: underline;
+}

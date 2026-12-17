@@ -49,7 +49,7 @@ final class SavedFilter extends CommonDBTM
     public const NAME_MAX_LENGTH = 100;
 
     /** Filter keys stored (not the page, rows per page or edit mode). */
-    public const KEYS = ['q', 'area', 'type', 'locations_id', 'os', 'os_not', 'status', 'year', 'review', 'sort'];
+    public const KEYS = ['q', 'area', 'type', 'locations_id', 'os', 'os_not', 'status', 'year', 'age', 'review', 'sort'];
 
     public static function getTypeName($nb = 0): string
     {

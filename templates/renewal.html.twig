@@ -323,6 +323,15 @@
                                 {% endfor %}
                             </select>
                         </div>
+                        <div class="col-6 col-md-4 col-xl-1">
+                            <label class="form-label" for="renewalplan_age">{{ __('Age (years)', 'renewalplan') }}</label>
+                            <select class="form-select" id="renewalplan_age" name="age">
+                                <option value="">{{ __('All', 'renewalplan') }}</option>
+                                {% for value, label in age_options %}
+                                    <option value="{{ value }}" {{ filters.age is same as(value ~ '') ? 'selected' : '' }}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
                         <div class="col-6 col-md-4 col-xl-2">
                             <label class="form-label" for="renewalplan_review"><i class="ti ti-refresh"></i> {{ __('To renew', 'renewalplan') }}</label>
                             <select class="form-select" id="renewalplan_review" name="review">
@@ -637,7 +646,8 @@
 
             {# Park by age: per computer type and area of use (with its renewal period) #}
             {% if age_summary.groups is not empty %}
-                <div class="card mb-3" data-renewalplan-age-summary data-renewalplan-decimal="{{ decimal_sep }}">
+                <div class="card mb-3" data-renewalplan-age-summary data-renewalplan-decimal="{{ decimal_sep }}"
+                     data-base-url="{{ base_url }}">
                     <div class="card-header">
                         <h3 class="card-title">
                             <i class="ti ti-hourglass me-1"></i>
@@ -647,6 +657,7 @@
                             <span class="badge bg-danger-lt">{{ __('Renewal age reached', 'renewalplan') }}</span>
                             <span class="badge bg-warning-lt">{{ __('Reaches it next year', 'renewalplan') }}</span>
                             {{ __('Age in years since the purchase date. In brackets, the renewal period of the area (or of the type, if it has an exception). Computers without area are not counted.', 'renewalplan') }}
+                            {{ __('Click a number to filter the list.', 'renewalplan') }}
                         </div>
                     </div>
                     {# Lines ticked in the park boxes: only those types / areas #}
