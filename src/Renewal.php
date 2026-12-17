@@ -350,23 +350,23 @@ final class Renewal extends CommonGLPI
     public const AGE_COLUMNS = 10;
 
     /**
-     * Computers per age in years, per area of use and, below each area, per
-     * computer type: how many have each age, how many have reached the
-     * renewal period of their area (or of the exception of their type) and
-     * their percentage, and how many are marked to renew. Each age cell says
-     * whether that age is the renewal period or more ("due") or the year
-     * before ("next"), from the period of its line.
+     * Computers per age in years, per computer type and, below each type,
+     * per area of use (computers without area left out): how many have each
+     * age, how many have reached the renewal period of their area (or of
+     * the exception of their type) and their percentage, and how many are
+     * marked to renew. Each age cell of an area line says whether that age
+     * is the renewal period or more ("due") or the year before ("next");
+     * type lines have no period (it depends on the area).
      *
      * @param array<int, array<string, mixed>> $rows
      *
-     * @return array{columns: array<int, string>, areas: array<int, array<string, mixed>>, total: array<string, mixed>}
+     * @return array{columns: array<int, string>, groups: array<int, array<string, mixed>>, total: array<string, mixed>}
      */
     private static function buildAgeSummary(array $rows): array
     {
         $last    = self::AGE_COLUMNS;
         $columns = array_map('strval', range(0, $last - 1));
         $columns[] = $last . '+';
-        $area_list = Area::getList();
 
         $empty = static fn(string $name, ?int $years, bool $exception = false): array => [
             'name'      => $name,
@@ -395,16 +395,20 @@ final class Renewal extends CommonGLPI
             return $line;
         };
 
-        $areas = [];
-        $total = $empty(__('Total', 'renewalplan'), null);
+        // Type lines (no period: it depends on the area), area lines below
+        $groups = [];
+        $total  = $empty(__('Total', 'renewalplan'), null);
         foreach ($rows as $row) {
             $area_id = $row['area_id'];
             $type_id = $row['type_id'];
-            $areas[$area_id] ??= $empty($row['area'], $area_list[$area_id]['years'] ?? null) + ['id' => $area_id, 'types' => []];
-            $areas[$area_id]['types'][$type_id] ??= $empty($row['type'], $row['renewal_years'], $row['years_source'] === 'exception') + ['id' => $type_id];
-            $areas[$area_id]                          = $add($areas[$area_id], $row);
-            $areas[$area_id]['types'][$type_id]       = $add($areas[$area_id]['types'][$type_id], $row);
-            $total                                    = $add($total, $row);
+            if ($area_id === 0) {
+                continue; // without area: no renewal period
+            }
+            $groups[$type_id] ??= $empty($row['type'], null) + ['id' => $type_id, 'lines' => []];
+            $groups[$type_id]['lines'][$area_id] ??= $empty($row['area'], $row['renewal_years'], $row['years_source'] === 'exception') + ['id' => $area_id];
+            $groups[$type_id]                     = $add($groups[$type_id], $row);
+            $groups[$type_id]['lines'][$area_id]  = $add($groups[$type_id]['lines'][$area_id], $row);
+            $total                                = $add($total, $row);
         }
 
         // Percentages and colour of each age cell
@@ -427,18 +431,17 @@ final class Renewal extends CommonGLPI
             return $line;
         };
 
-        // Areas by name, "without area" last; types by name, "without type" last
+        // Types by name, "without type" last; areas by name
         $by_name = static fn(array $a, array $b): int => [$a['id'] === 0, mb_strtolower($a['name'])] <=> [$b['id'] === 0, mb_strtolower($b['name'])];
-        uasort($areas, $by_name);
-        foreach ($areas as $id => $area) {
-            uasort($area['types'], $by_name);
-            $area['types'] = array_values(array_map($finish, $area['types']));
-            $areas[$id]    = $finish($area);
+        uasort($groups, $by_name);
+        foreach ($groups as $id => $group) {
+            uasort($group['lines'], $by_name);
+            $group['lines'] = array_values(array_map($finish, $group['lines']));
+            $groups[$id]    = $finish($group);
         }
         $total = $finish($total);
-        $total['cells'] = array_map(static fn(array $cell): array => ['count' => $cell['count'], 'state' => ''], $total['cells']);
 
-        return ['columns' => $columns, 'areas' => array_values($areas), 'total' => $total];
+        return ['columns' => $columns, 'groups' => array_values($groups), 'total' => $total];
     }
 
     /**
@@ -2051,14 +2054,14 @@ final class Renewal extends CommonGLPI
         };
 
         $age_html = static function () use ($data, $th, $head, $labels): string {
-            // As on screen: one line per area (with its period) and per type below it;
+            // As on screen: one line per type and per area (with its period) below it;
             // red = renewal age reached, orange = reached next year
             $summary = $data['age_summary'];
             $bg      = ['due' => '#f8d7da', 'next' => '#fff3cd'];
             $html    = '<p><span style="background-color:#f8d7da;"> ' . htmlescape(__('Renewal age reached', 'renewalplan')) . ' </span> · '
                 . '<span style="background-color:#fff3cd;"> ' . htmlescape(__('Reaches it next year', 'renewalplan')) . ' </span></p>';
             $html   .= '<table border="1" cellpadding="2" align="center"><thead><tr' . $head . '>'
-                . $th(Area::getTypeName(1) . ' / ' . ComputerType::getTypeName(1), ' width="22%" align="left"');
+                . $th(ComputerType::getTypeName(1) . ' / ' . Area::getTypeName(1), ' width="22%" align="left"');
             $width = round(44 / count($summary['columns']), 2);
             foreach ($summary['columns'] as $column) {
                 $html .= $th($column, ' width="' . $width . '%"');
@@ -2067,14 +2070,14 @@ final class Renewal extends CommonGLPI
                 . $th(__('Renewal age reached', 'renewalplan'), ' width="9%"') . $th('%', ' width="6%"')
                 . $th(__('To renew', 'renewalplan'), ' width="7%"') . '</tr></thead><tbody>';
 
-            $line_html = static function (array $line, bool $is_area, bool $is_total = false) use ($bg, $width): string {
+            $line_html = static function (array $line, bool $is_group, bool $is_total = false) use ($bg, $width): string {
                 $name = htmlescape($line['name']);
                 if (!$is_total && $line['years'] !== null) {
                     $name .= ' <span style="color:#667382;font-weight:normal;">(' . htmlescape(sprintf(_n('%d year', '%d years', $line['years'], 'renewalplan'), $line['years'])
                         . ($line['exception'] ? ', ' . __('exception', 'renewalplan') : '')) . ')</span>';
                 }
-                $html = '<tr' . ($is_area || $is_total ? ' style="font-weight:bold;"' : '') . '><td width="22%" align="left">'
-                    . ($is_area || $is_total ? '' : '&nbsp;&nbsp;&nbsp;') . $name . '</td>';
+                $html = '<tr' . ($is_group || $is_total ? ' style="font-weight:bold;"' : '') . '><td width="22%" align="left">'
+                    . ($is_group || $is_total ? '' : '&nbsp;&nbsp;&nbsp;') . $name . '</td>';
                 foreach ($line['cells'] as $cell) {
                     $html .= '<td width="' . $width . '%"' . (isset($bg[$cell['state']]) ? ' style="background-color:' . $bg[$cell['state']] . ';"' : '')
                         . '>' . ($cell['count'] ?: '·') . '</td>';
@@ -2084,10 +2087,10 @@ final class Renewal extends CommonGLPI
                     . '<td width="9%" style="color:#d63939;">' . $line['due'] . '</td><td width="6%" style="color:#d63939;">' . htmlescape($line['due_pct']) . '</td>'
                     . '<td width="7%"' . ($line['renew'] > 0 ? ' style="background-color:' . self::RENEW_HIGHLIGHT . ';"' : '') . '>' . $line['renew'] . '</td></tr>';
             };
-            foreach ($summary['areas'] as $area) {
-                $html .= $line_html($area, true);
-                foreach ($area['types'] as $type) {
-                    $html .= $line_html($type, false);
+            foreach ($summary['groups'] as $group) {
+                $html .= $line_html($group, true);
+                foreach ($group['lines'] as $line) {
+                    $html .= $line_html($line, false);
                 }
             }
             $html .= $line_html($summary['total'], false, true) . '</tbody></table>';

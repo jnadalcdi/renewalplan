@@ -635,8 +635,8 @@
                 none_id: area_none,
             }) }}
 
-            {# Park by age: per area of use (with its renewal period) and type #}
-            {% if age_summary.areas is not empty %}
+            {# Park by age: per computer type and area of use (with its renewal period) #}
+            {% if age_summary.groups is not empty %}
                 <div class="card mb-3">
                     <div class="card-header">
                         <h3 class="card-title">
@@ -646,14 +646,14 @@
                         <div class="card-actions small text-muted d-flex flex-wrap align-items-center gap-2">
                             <span class="badge bg-danger-lt">{{ __('Renewal age reached', 'renewalplan') }}</span>
                             <span class="badge bg-warning-lt">{{ __('Reaches it next year', 'renewalplan') }}</span>
-                            {{ __('Age in years since the purchase date. In brackets, the renewal period of the area (or of the type, if it has an exception).', 'renewalplan') }}
+                            {{ __('Age in years since the purchase date. In brackets, the renewal period of the area (or of the type, if it has an exception). Computers without area are not counted.', 'renewalplan') }}
                         </div>
                     </div>
                     <div class="table-responsive">
                         <table class="table table-sm table-vcenter card-table mb-0 text-center">
                             <thead>
                                 <tr>
-                                    <th class="text-start">{{ area_label }} / {{ type_label }}</th>
+                                    <th class="text-start">{{ type_label }} / {{ area_label }}</th>
                                     {% for column in age_summary.columns %}
                                         <th>{{ column }}</th>
                                     {% endfor %}
@@ -665,13 +665,13 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                {% for area in age_summary.areas %}
-                                    {% for line in [area]|merge(area.types) %}
-                                        {% set is_area = loop.first %}
-                                        <tr class="{{ is_area ? 'fw-bold bg-light' : '' }}">
-                                            <td class="text-start {{ is_area ? '' : 'ps-4' }} {{ line.id ? '' : 'text-muted' }}">
+                                {% for group in age_summary.groups %}
+                                    {% for line in [group]|merge(group.lines) %}
+                                        {% set is_group = loop.first %}
+                                        <tr class="{{ is_group ? 'fw-bold bg-light' : '' }}">
+                                            <td class="text-start {{ is_group ? '' : 'ps-4' }} {{ line.id ? '' : 'text-muted' }}">
                                                 <a class="text-reset" data-renewalplan-to-list
-                                                   href="{{ base_url }}?{{ (is_area ? {'area': [area.id ?: area_none]} : {'area': [area.id ?: area_none], 'type': [line.id ?: type_none]})|url_encode }}">{{ line.name }}</a>
+                                                   href="{{ base_url }}?{{ (is_group ? {'type': [group.id ?: type_none]} : {'type': [group.id ?: type_none], 'area': [line.id]})|url_encode }}">{{ line.name }}</a>
                                                 {% if line.years is not null %}
                                                     <small class="fw-normal text-muted">({{ _n('%d year', '%d years', line.years, 'renewalplan')|format(line.years) }}{{ line.exception ? ', ' ~ __('exception', 'renewalplan') : '' }})</small>
                                                 {% endif %}

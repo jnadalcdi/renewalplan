@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: renewalplan 0.29.0\n"
+"Project-Id-Version: renewalplan 0.29.1\n"
 "Language: es_ES\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -766,3 +766,6 @@ msgstr "Sin fecha"
 
 msgid "exception"
 msgstr "excepción"
+
+msgid "Age in years since the purchase date. In brackets, the renewal period of the area (or of the type, if it has an exception). Computers without area are not counted."
+msgstr "Antigüedad en años desde la fecha de compra. Entre paréntesis, el periodo de renovación del área (o del tipo, si tiene una excepción). No se cuentan los equipos sin área."
