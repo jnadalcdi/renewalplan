@@ -379,8 +379,7 @@ $(() => {
             Object.keys(boxes).forEach((group) => {
                 picked(group).forEach((row) => params.append(`${group}[]`, row.dataset.renewalplanGroupId));
             });
-            rememberTab('list');
-            window.location.href = `${link.dataset.baseUrl}?${params.toString()}`;
+            openInList(`${link.dataset.baseUrl}?${params.toString()}`);
         });
     });
 
@@ -396,8 +395,7 @@ $(() => {
                 params.append(key, value);
             }
         });
-        rememberTab('list');
-        window.location.href = `${baseUrl}?${params.toString()}`;
+        openInList(`${baseUrl}?${params.toString()}`);
     };
     const columnFilters = (key) => {
         const column = key.replace(/_pct$/, '');
@@ -460,14 +458,19 @@ $(() => {
     });
 });
 
-// List / Summaries tabs: reopen the last one, except after a link that
-// opens the list (summary numbers, "Show in the list")
+// List / Summaries tabs: reopen the last one. Links of the summaries
+// (numbers, names, "Show in the list") open the list in a new window, on
+// the List tab (#renewalplan-list), and this one stays on the summaries.
 const rememberTab = (tab) => {
     try {
         sessionStorage.setItem('renewalplan.tab', tab);
     } catch (e) {
         // storage unavailable
     }
+};
+const LIST_HASH = '#renewalplan-list';
+const openInList = (url) => {
+    window.open(`${url}${LIST_HASH}`, '_blank', 'noopener');
 };
 $(() => {
     const tabs = document.querySelector('[data-renewalplan-tabs]');
@@ -476,16 +479,24 @@ $(() => {
     }
     tabs.addEventListener('shown.bs.tab', (event) => rememberTab(event.target.dataset.renewalplanTab));
     document.addEventListener('click', (event) => {
-        if (event.target instanceof Element && event.target.closest('[data-renewalplan-to-list]')) {
-            rememberTab('list');
+        const link = event.target instanceof Element && event.target.closest('a[data-renewalplan-to-list]');
+        if (link) {
+            event.preventDefault();
+            openInList(link.href);
         }
     });
 
     let last = null;
-    try {
-        last = sessionStorage.getItem('renewalplan.tab');
-    } catch (e) {
-        last = null;
+    if (window.location.hash === LIST_HASH) {
+        last = 'list';
+        rememberTab('list');
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+    } else {
+        try {
+            last = sessionStorage.getItem('renewalplan.tab');
+        } catch (e) {
+            last = null;
+        }
     }
     const button = last && tabs.querySelector(`[data-renewalplan-tab="${last}"]`);
     if (button && !button.classList.contains('active') && window.bootstrap?.Tab) {
