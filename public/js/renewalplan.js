@@ -263,7 +263,12 @@ $(() => {
                     cell.textContent = value;
                 }
             };
-            sums.ages.forEach((count, index) => set(index, count || dot));
+            sums.ages.forEach((count, index) => {
+                set(index, count || dot);
+                if (dot !== 0) {
+                    row.querySelector(`[data-age="${index}"]`)?.classList.toggle('text-muted', !count);
+                }
+            });
             set('no_age', sums.no_age || dot);
             set('total', sums.total);
             set('due', sums.due);
@@ -295,6 +300,7 @@ $(() => {
                     return;
                 }
             }
+            fillRow(row, values); // its own numbers: all computers or only the marked ones
             groups[row.dataset.type] ??= empty();
             addTo(groups[row.dataset.type], values);
             addTo(total, values);
