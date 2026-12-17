@@ -1528,6 +1528,9 @@ final class Renewal extends CommonGLPI
         );
     }
 
+    /** Whether the last updateField() removed the "to renew" mark (new date within the period). */
+    public static bool $review_unmarked = false;
+
     /**
      * Inline edit of the dashboard: change the area of use, type, user,
      * location or purchase date of a computer, or its "to renew" mark.
@@ -1594,7 +1597,21 @@ final class Renewal extends CommonGLPI
                 ]) ? null : $failed;
 
             case 'buy_date':
-                return self::updateBuyDate($computers_id, $value, $denied, $invalid, $failed);
+                $error = self::updateBuyDate($computers_id, $value, $denied, $invalid, $failed);
+                if ($error !== null) {
+                    return $error;
+                }
+
+                // New date within the renewal period: no longer to renew, the mark is removed
+                $rows = self::fetchRows(['glpi_computers.id' => $computers_id], true);
+                if (($rows[0]['status'] ?? null) === self::STATUS_OK && !empty($rows[0]['review'])) {
+                    if (!ReviewMark::setForComputer($computers_id, false)) {
+                        return $failed;
+                    }
+                    self::$review_unmarked = true;
+                }
+
+                return null;
         }
 
         return $invalid;

@@ -62,4 +62,5 @@ if ($error !== null) {
 }
 
 // Recalculated row (renewal date, status, color); null if no longer in the plan.
-return new JsonResponse(['html' => Renewal::renderRow((int) $computers_id)]);
+// unmarked: the "to renew" mark was removed (new purchase date within the period)
+return new JsonResponse(['html' => Renewal::renderRow((int) $computers_id), 'unmarked' => Renewal::$review_unmarked]);
