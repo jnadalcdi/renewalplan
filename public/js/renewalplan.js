@@ -244,6 +244,7 @@ $(() => {
             return;
         }
         const decimal = ageBox.dataset.renewalplanDecimal || ',';
+        const onlyMarked = ageBox.querySelector('[data-renewalplan-age-marked]')?.checked ?? false;
         const types   = picked('type').map((row) => row.dataset.renewalplanGroupId);
         const areas   = picked('area').map((row) => row.dataset.renewalplanGroupId);
         const empty   = () => ({ages: [], no_age: 0, total: 0, due: 0, renew: 0});
@@ -285,6 +286,14 @@ $(() => {
                 values = JSON.parse(row.dataset.values);
             } catch (e) {
                 return;
+            }
+            if (onlyMarked) {
+                // Only the computers marked to renew; lines without any are hidden
+                values = {...values.marked, total: values.renew, renew: values.renew};
+                if (values.total === 0) {
+                    row.hidden = true;
+                    return;
+                }
             }
             groups[row.dataset.type] ??= empty();
             addTo(groups[row.dataset.type], values);
@@ -346,6 +355,24 @@ $(() => {
             }
         });
     };
+
+    // "Only marked to renew" in the park by age, remembered in the browser
+    const ageMarked = ageBox?.querySelector('[data-renewalplan-age-marked]');
+    if (ageMarked) {
+        try {
+            ageMarked.checked = localStorage.getItem('renewalplan.summary.age_marked') === '1';
+        } catch (e) {
+            // storage unavailable
+        }
+        ageMarked.addEventListener('change', () => {
+            try {
+                localStorage.setItem('renewalplan.summary.age_marked', ageMarked.checked ? '1' : '0');
+            } catch (e) {
+                // storage unavailable
+            }
+            updateAge();
+        });
+    }
 
     Object.keys(boxes).forEach((group) => {
         let saved = [];
@@ -445,6 +472,9 @@ $(() => {
             type: unique(lines.map((line) => line.dataset.type)),
             area: unique(lines.map((line) => line.dataset.area)),
         };
+        if (ageBox.querySelector('[data-renewalplan-age-marked]')?.checked) {
+            filters.review = 1;
+        }
         if (/^\d+$/.test(key)) {
             filters.age = key;
         } else if (key === 'no_age') {

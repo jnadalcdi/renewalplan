@@ -479,6 +479,8 @@ final class Renewal extends CommonGLPI
             'total'     => 0,
             'due'       => 0,
             'renew'     => 0,
+            // Only the computers marked to renew (check "Only marked to renew" on screen)
+            'marked'    => ['ages' => array_fill(0, $last + 1, 0), 'no_age' => 0, 'due' => 0],
         ];
         $add = static function (array $line, array $row) use ($last): array {
             $line['total']++;
@@ -492,6 +494,14 @@ final class Renewal extends CommonGLPI
             }
             if ($row['review']) {
                 $line['renew']++;
+                if ($row['age'] === null) {
+                    $line['marked']['no_age']++;
+                } else {
+                    $line['marked']['ages'][min($last, max(0, (int) $row['age']))]++;
+                }
+                if ($row['status'] === self::STATUS_EXPIRED) {
+                    $line['marked']['due']++;
+                }
             }
 
             return $line;

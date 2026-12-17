@@ -660,6 +660,13 @@
                             {{ __('Click a number to filter the list.', 'renewalplan') }}
                         </div>
                     </div>
+                    {# Only the computers marked to renew (remembered in the browser) #}
+                    <div class="px-3 pt-2">
+                        <label class="form-check form-switch mb-2">
+                            <input class="form-check-input" type="checkbox" data-renewalplan-age-marked>
+                            <span class="form-check-label"><i class="ti ti-refresh me-1"></i>{{ __('Only marked to renew', 'renewalplan') }}</span>
+                        </label>
+                    </div>
                     {# Lines ticked in the park boxes: only those types / areas #}
                     <div class="alert alert-info rounded-0 border-0 border-bottom py-2 px-3 mb-0 small d-none" data-renewalplan-age-filter>
                         <i class="ti ti-filter me-1"></i><span></span>
@@ -688,7 +695,7 @@
                                                 data-renewalplan-age-group="{{ group.id ?: type_none }}"
                                             {% else %}
                                                 data-renewalplan-age-line data-type="{{ group.id ?: type_none }}" data-area="{{ line.id }}"
-                                                data-values="{{ {'ages': line.ages, 'no_age': line.no_age, 'total': line.total, 'due': line.due, 'renew': line.renew}|json_encode }}"
+                                                data-values="{{ {'ages': line.ages, 'no_age': line.no_age, 'total': line.total, 'due': line.due, 'renew': line.renew, 'marked': line.marked}|json_encode }}"
                                             {% endif %}>
                                             <td class="text-start {{ is_group ? '' : 'ps-4' }} {{ line.id ? '' : 'text-muted' }}">
                                                 <a class="text-reset" data-renewalplan-to-list
